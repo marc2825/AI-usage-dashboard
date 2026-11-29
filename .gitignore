@@ -32,3 +32,4 @@ apps/*/test-results/
 *.key
 secrets.json
 device-token*
+apps/widget-windows/dist/

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" />
+    <title>AI Usage</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="frame">
+      <header id="bar" data-tauri-drag-region>
+        <span class="title" data-tauri-drag-region>AI Usage</span>
+        <span class="spacer" data-tauri-drag-region></span>
+        <button id="btn-refresh" class="icon" title="Refresh (Ctrl+R)" aria-label="Refresh">↻</button>
+        <button id="btn-compact" class="icon" title="Compact / detailed" aria-label="Toggle compact mode">▤</button>
+        <button id="btn-pin" class="icon" title="Always on top" aria-label="Toggle always on top" aria-pressed="false">📌</button>
+        <button id="btn-dashboard" class="icon" title="Open Web Dashboard" aria-label="Open web dashboard">↗</button>
+        <button id="btn-settings" class="icon" title="Settings" aria-label="Settings">⚙</button>
+        <button id="btn-hide" class="icon" title="Hide to tray" aria-label="Hide to tray">✕</button>
+      </header>
+      <main id="content" aria-live="polite"></main>
+      <footer id="foot" data-tauri-drag-region></footer>
+    </div>
+
+    <dialog id="settings" aria-label="Settings">
+      <form id="settings-form" method="dialog">
+        <h1>Settings</h1>
+        <fieldset>
+          <legend>Data source</legend>
+          <label><input type="radio" name="mode" value="cloud" /> Cloud dashboard (all PCs)</label>
+          <label><input type="radio" name="mode" value="local" /> Local collector (this PC only, no cloud)</label>
+        </fieldset>
+        <label>Dashboard URL <input name="cloudUrl" type="url" placeholder="https://usage.example.com" /></label>
+        <label>Widget token (read-only, aiu_wid_…) <input name="cloudToken" type="password" autocomplete="off" placeholder="leave empty to keep the saved token" /></label>
+        <label>Local collector URL <input name="localUrl" type="url" placeholder="http://127.0.0.1:47820" /></label>
+        <label>Local token (aiusage local-token) <input name="localToken" type="password" autocomplete="off" placeholder="leave empty to keep the saved token" /></label>
+        <div class="grid2">
+          <label>Refresh every (s) <input name="pollSeconds" type="number" min="60" max="3600" /></label>
+          <label>Notify below (%) <input name="notifyThreshold" type="number" min="0" max="99" /></label>
+        </div>
+        <label>Opacity <input name="opacity" type="range" min="35" max="100" /></label>
+        <label class="row"><input name="notifications" type="checkbox" /> Low-remaining notifications</label>
+        <label class="row"><input name="autostart" type="checkbox" /> Start with Windows</label>
+        <p class="hint">Tokens are stored in Windows Credential Manager, never in plain files. The widget only needs a read-only token.</p>
+        <p id="settings-error" class="err" role="alert"></p>
+        <div class="actions">
+          <button value="cancel" formnovalidate>Cancel</button>
+          <button id="save" value="save" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

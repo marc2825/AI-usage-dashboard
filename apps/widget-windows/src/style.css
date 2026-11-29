@@ -1,0 +1,89 @@
+:root {
+  color-scheme: dark;
+  --alpha: 0.92;
+  --bg: 25, 25, 25;
+  --surface: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.1);
+  --text: #efefef;
+  --text-2: #a8abb2;
+  --text-3: #7d8189;
+  --good: #0aac23;
+  --good-track: #163d1d;
+  --warn: #fbb315;
+  --warn-track: #43361a;
+  --crit: #dc3c3d;
+  --crit-track: #45201f;
+  --unknown: #6b7078;
+  --unknown-track: #2a2c30;
+  --accent: #338ced;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: 250, 250, 251;
+    --surface: rgba(0, 0, 0, 0.03);
+    --border: rgba(0, 0, 0, 0.1);
+    --text: #191919;
+    --text-2: #5f6368;
+    --text-3: #8a8f98;
+    --good-track: #d7f0db;
+    --warn-track: #fdeec9;
+    --crit-track: #f7d9d9;
+    --unknown: #a3a8b0;
+    --unknown-track: #eceef1;
+    --accent: #257de0;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { font: 13px/1.35 system-ui, 'Segoe UI', 'Yu Gothic UI', sans-serif; color: var(--text); user-select: none; }
+#frame { height: 100%; display: flex; flex-direction: column; background: rgba(var(--bg), var(--alpha)); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+#bar { display: flex; align-items: center; gap: 2px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--border); cursor: grab; }
+#bar .title { font-weight: 700; font-size: 12px; letter-spacing: 0.02em; }
+#bar .spacer { flex: 1; align-self: stretch; }
+button.icon { background: transparent; border: 0; color: var(--text-2); width: 26px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 13px; padding: 0; }
+button.icon:hover { background: var(--surface); color: var(--text); }
+button.icon[aria-pressed='true'] { color: var(--accent); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#content { flex: 1; overflow-y: auto; padding: 6px 10px 8px; scrollbar-width: thin; }
+#foot { font-size: 11px; color: var(--text-3); padding: 4px 10px; border-top: 1px solid var(--border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prov { font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin: 8px 0 4px; }
+.acct { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+.acct-head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; min-width: 0; }
+.acct-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acct-plan { color: var(--text-3); font-size: 11px; white-space: nowrap; }
+.badge { margin-left: auto; font-size: 10px; border: 1px solid var(--crit); color: var(--text); border-radius: 999px; padding: 0 6px; white-space: nowrap; }
+.pool { margin: 4px 0; }
+.pool-top { display: flex; justify-content: space-between; gap: 6px; }
+.pool-label { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pool-val { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.pool-sub { display: flex; justify-content: space-between; color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ic { width: 12px; height: 12px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 800; color: #fff; }
+.ic.good { background: var(--good); } .ic.warn { background: var(--warn); color: #3a2a00; } .ic.critical { background: var(--crit); } .ic.unknown, .ic.unlimited { background: var(--unknown); }
+.meter { height: 6px; border-radius: 999px; background: var(--unknown-track); overflow: hidden; margin: 2px 0; }
+.meter .fill { height: 100%; border-radius: 999px; }
+.meter.good { background: var(--good-track); } .meter.good .fill { background: var(--good); }
+.meter.warn { background: var(--warn-track); } .meter.warn .fill { background: var(--warn); }
+.meter.critical { background: var(--crit-track); } .meter.critical .fill { background: var(--crit); }
+.meter.unknown { background: repeating-linear-gradient(135deg, var(--unknown-track) 0 5px, transparent 5px 9px); }
+.meter.stale { opacity: 0.5; }
+.unavail, .empty { color: var(--text-2); padding: 4px 0; }
+.empty { padding: 24px 8px; text-align: center; }
+.banner { font-size: 11px; color: var(--text-2); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px 6px; margin: 4px 0; }
+.banner.warn { border-color: var(--warn); }
+body.compact .acct { padding: 4px 6px; margin-bottom: 4px; }
+body.compact .pool { margin: 2px 0; }
+dialog { background: rgb(var(--bg)); color: var(--text); border: 1px solid var(--border); border-radius: 10px; width: min(92vw, 360px); max-height: 92vh; overflow: auto; padding: 12px; }
+dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+dialog h1 { font-size: 15px; margin: 0 0 8px; }
+dialog label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+dialog label.row { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+dialog fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 8px; padding: 6px 8px; }
+dialog fieldset label { flex-direction: row; gap: 6px; color: var(--text); margin: 2px 0; }
+dialog input[type='url'], dialog input[type='password'], dialog input[type='number'] { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 7px; font: inherit; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hint { color: var(--text-3); font-size: 11px; }
+.err { color: var(--crit); font-size: 12px; min-height: 1em; }
+.actions { display: flex; justify-content: flex-end; gap: 6px; }
+.actions button { background: var(--surface); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: 5px 12px; cursor: pointer; font: inherit; }
+.actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
