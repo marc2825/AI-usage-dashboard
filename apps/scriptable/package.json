@@ -1,0 +1,14 @@
+{
+  "name": "@aiusage/scriptable",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "preview": "node test/preview.mjs"
+  },
+  "devDependencies": {
+    "@aiusage/core": "workspace:*"
+  }
+}
