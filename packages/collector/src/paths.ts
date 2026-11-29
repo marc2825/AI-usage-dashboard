@@ -36,7 +36,7 @@ export function normalizePath(p: string): string {
  * - Windows: %APPDATA%\aiusage (config), %LOCALAPPDATA%\aiusage (state)
  * - others: $XDG_CONFIG_HOME/aiusage, $XDG_STATE_HOME/aiusage
  */
-export function resolvePaths(env: NodeJS.ProcessEnv = process.env): Paths {
+export function resolvePaths(env: Record<string, string | undefined> = process.env): Paths {
   let configDir: string;
   let stateDir: string;
   if (env.AIUSAGE_HOME) {

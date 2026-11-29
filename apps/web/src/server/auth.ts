@@ -120,6 +120,11 @@ export async function authenticate(deps: Deps, req: Request, allowed: PrincipalK
   return p;
 }
 
+/** Session lookup by raw cookie value (for server components). */
+export async function sessionFromCookieValue(deps: Deps, token: string | undefined | null): Promise<Principal | null> {
+  return token ? sessionPrincipal(deps, token) : null;
+}
+
 export async function optionalSession(deps: Deps, req: Request): Promise<Principal | null> {
   const c = getCookie(req, 'aiu_session');
   return c ? sessionPrincipal(deps, c) : null;

@@ -3,7 +3,8 @@
  * the Windows widget and the Scriptable widget. Keeps prioritization, freshness and
  * color/level rules identical on every surface.
  */
-import { PROVIDER_ORDER, providerName } from './providers.js';
+import { formatPlan } from './format';
+import { PROVIDER_ORDER, providerName } from './providers';
 import {
   DEFAULT_THRESHOLDS,
   freshnessOf,
@@ -16,8 +17,8 @@ import {
   type Freshness,
   type Level,
   type Thresholds,
-} from './quota.js';
-import type { AccountStatus, Confidence, PoolStatus, QuotaUnit, WindowKind } from './model.js';
+} from './quota';
+import type { AccountStatus, Confidence, PoolStatus, QuotaUnit, WindowKind } from './model';
 
 export interface PoolInput {
   key: string;
@@ -234,7 +235,7 @@ export function buildAccount(a: AccountInput, opts: Required<Pick<BuildOptions, 
     providerName: providerName(a.provider),
     service: a.service ?? null,
     label: a.label,
-    plan: a.plan ?? null,
+    plan: formatPlan(a.plan),
     favorite: !!a.favorite,
     status: a.status,
     statusText: accountStatusText(a.status),

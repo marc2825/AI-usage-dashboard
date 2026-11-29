@@ -66,3 +66,19 @@ export function maskEmail(email: string | null | undefined): string | null {
   const m = (s: string) => (s.length <= 2 ? `${s[0] ?? ''}*` : `${s[0]}${'*'.repeat(Math.min(5, s.length - 2))}${s[s.length - 1]}`);
   return `${m(local)}@${m(host)}${tld}`;
 }
+
+const PLAN_NAMES: Record<string, string> = {
+  plus: 'Plus', pro: 'Pro', prolite: 'Pro Lite', promax: 'Pro Max', go: 'Go', free: 'Free', team: 'Team',
+  business: 'Business', enterprise: 'Enterprise', edu: 'Edu', max: 'Max', ultra: 'Ultra',
+};
+
+/** "plus" -> "Plus", "self_serve_business_prolite" -> "Self Serve Business Prolite"; keeps already formatted names. */
+export function formatPlan(plan: string | null | undefined): string | null {
+  if (!plan) return null;
+  const t = plan.trim();
+  if (!t) return null;
+  const known = PLAN_NAMES[t.toLowerCase()];
+  if (known) return known;
+  if (/[A-Z]/.test(t) || /\s/.test(t)) return t;
+  return t.split(/[_-]+/).map((w) => (w ? w[0]!.toUpperCase() + w.slice(1) : w)).join(' ');
+}

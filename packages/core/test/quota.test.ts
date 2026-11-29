@@ -8,7 +8,7 @@ import {
   usedPercentOf,
   windowKindFromSeconds,
   windowLabelFromSeconds,
-} from '../src/quota.js';
+} from '../src/quota';
 
 describe('remaining/used percent', () => {
   it('distinguishes unknown (null) from zero', () => {

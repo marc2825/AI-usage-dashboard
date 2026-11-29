@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildWidgetPayload, deviceStateOf, type AccountInput } from '../src/view.js';
+import { buildWidgetPayload, deviceStateOf, type AccountInput } from '../src/view';
 
 const now = new Date('2026-11-29T12:00:00Z');
 

@@ -9,6 +9,26 @@
     ".": {
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./view": {
+      "types": "./src/view.ts",
+      "default": "./src/view.ts"
+    },
+    "./quota": {
+      "types": "./src/quota.ts",
+      "default": "./src/quota.ts"
+    },
+    "./format": {
+      "types": "./src/format.ts",
+      "default": "./src/format.ts"
+    },
+    "./providers": {
+      "types": "./src/providers.ts",
+      "default": "./src/providers.ts"
+    },
+    "./redact": {
+      "types": "./src/redact.ts",
+      "default": "./src/redact.ts"
     }
   },
   "scripts": {
@@ -17,5 +37,6 @@
   },
   "dependencies": {
     "zod": "4.6.7"
-  }
+  },
+  "sideEffects": false
 }

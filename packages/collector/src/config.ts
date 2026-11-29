@@ -91,7 +91,7 @@ export function saveConfig(paths: Paths, config: CollectorConfig): void {
   writeJsonFile(paths.configFile, CollectorConfig.parse(config));
 }
 
-export function loadSecrets(paths: Paths, env: NodeJS.ProcessEnv = process.env): Secrets {
+export function loadSecrets(paths: Paths, env: Record<string, string | undefined> = process.env): Secrets {
   const s = Secrets.safeParse(readJsonFile(paths.secretsFile) ?? {});
   const secrets = s.success ? s.data : {};
   if (env.AIUSAGE_DEVICE_TOKEN) secrets.deviceToken = env.AIUSAGE_DEVICE_TOKEN;

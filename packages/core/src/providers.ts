@@ -1,4 +1,4 @@
-import type { ProviderId } from './model.js';
+import type { ProviderId } from './model';
 
 export interface ProviderInfo {
   id: ProviderId;

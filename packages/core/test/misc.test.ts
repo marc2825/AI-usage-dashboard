@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { formatAgo, formatDuration, maskEmail, textBar } from '../src/format.js';
-import { redact, redactObject, safeErrorMessage } from '../src/redact.js';
-import { SyncRequest } from '../src/model.js';
+import { formatAgo, formatDuration, formatPlan, maskEmail, textBar } from '../src/format';
+import { redact, redactObject, safeErrorMessage } from '../src/redact';
+import { SyncRequest } from '../src/model';
 
 describe('format', () => {
   it('durations', () => {
@@ -19,6 +19,13 @@ describe('format', () => {
   it('text bar', () => {
     expect(textBar(82)).toBe('████████░░');
     expect(textBar(null)).toBe('··········');
+  });
+  it('formats plan ids', () => {
+    expect(formatPlan('plus')).toBe('Plus');
+    expect(formatPlan('prolite')).toBe('Pro Lite');
+    expect(formatPlan('self_serve_business_prolite')).toBe('Self Serve Business Prolite');
+    expect(formatPlan('AI Pro')).toBe('AI Pro');
+    expect(formatPlan(null)).toBeNull();
   });
   it('masks emails', () => {
     expect(maskEmail('alice.smith@example.com')).toBe('a*****h@e*****e.com');
