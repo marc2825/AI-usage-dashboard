@@ -1,0 +1,29 @@
+{
+  "name": "@aiusage/collector",
+  "version": "0.1.0",
+  "description": "Local collector for AI usage limits (Codex, Claude Code, Antigravity, Grok, ...). Never reads credentials.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "aiusage": "./dist/aiusage.mjs"
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@aiusage/core": "workspace:*",
+    "commander": "14.0.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15"
+  }
+}
