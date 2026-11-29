@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-widget:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @aiusage/widget-windows tauri build
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            apps/widget-windows/src-tauri/target/release/bundle/nsis/*.exe
+            apps/widget-windows/src-tauri/target/release/bundle/msi/*.msi
+
+  collector:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: pnpm --filter @aiusage/collector run pack:tarball
+      - name: Checksums
+        run: cd dist && sha256sum aiusage-collector-*.tgz > SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: |
+            dist/aiusage-collector-*.tgz
+            dist/SHA256SUMS.txt
+            apps/scriptable/ai-usage-widget.js

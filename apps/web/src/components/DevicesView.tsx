@@ -57,7 +57,7 @@ export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin:
         <h2>Add a PC</h2>
         <ol className="muted" style={{ paddingLeft: 18, marginTop: 0, fontSize: 14 }}>
           <li>
-            Install the collector on the PC: <span className="code">npm install -g @aiusage/collector</span> (see docs/setup-windows.md)
+            Install the collector on the PC (Node.js 22+; see docs/setup-windows.md), then check it with <span className="code">aiusage doctor</span>.
           </li>
           <li>Create a one-time pairing code here (valid for 10 minutes).</li>
           <li>Run the shown command on that PC, then start the collector: <span className="code">aiusage daemon</span></li>

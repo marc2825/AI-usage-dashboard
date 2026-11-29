@@ -1,0 +1,14 @@
+title = "AI Usage Dashboard secret scanning"
+
+# Keep all default gitleaks rules (API keys, OAuth tokens, private keys, ...).
+[extend]
+useDefault = true
+
+# Real tokens issued by this project are "aiu_<kind>_" + 43 base64url characters
+# (32 random bytes). Test fixtures are deliberately shorter, so no path allowlist
+# is needed and every file in the repository is scanned.
+[[rules]]
+id = "aiusage-token"
+description = "AI Usage Dashboard bearer token (device/widget/local/session)"
+regex = '''aiu_(dev|wid|loc|ses)_[A-Za-z0-9_-]{43}'''
+keywords = ["aiu_dev_", "aiu_wid_", "aiu_loc_", "aiu_ses_"]

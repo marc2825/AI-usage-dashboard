@@ -1,0 +1,7 @@
+**/node_modules
+**/.next
+**/dist
+**/target
+**/test-results
+.git
+data

@@ -7,7 +7,10 @@
   "bin": {
     "aiusage": "./dist/aiusage.mjs"
   },
-  "files": ["dist"],
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md"
+  ],
   "engines": {
     "node": ">=22.12.0"
   },
@@ -15,14 +18,13 @@
     "build": "node build.mjs",
     "dev": "tsx src/cli.ts",
     "test": "vitest run",
-    "typecheck": "tsc -p tsconfig.json"
-  },
-  "dependencies": {
-    "@aiusage/core": "workspace:*",
-    "commander": "14.0.3",
-    "zod": "4.6.7"
+    "typecheck": "tsc -p tsconfig.json",
+    "pack:tarball": "node build.mjs && pnpm pack --pack-destination ../../dist"
   },
   "devDependencies": {
+    "@aiusage/core": "workspace:*",
+    "commander": "14.0.3",
+    "zod": "4.6.7",
     "esbuild": "0.28.2",
     "tsx": "4.23.15"
   }

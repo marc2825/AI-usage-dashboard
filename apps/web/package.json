@@ -12,7 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "vercel-build": "tsx scripts/migrate.ts --if-configured && next build"
   },
   "dependencies": {
     "@aiusage/core": "workspace:*",

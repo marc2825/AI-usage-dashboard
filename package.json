@@ -12,12 +12,16 @@
     "build": "pnpm -r --filter=!@aiusage/widget-windows run build",
     "test": "pnpm -r run test",
     "typecheck": "pnpm -r run typecheck",
-    "lint": "pnpm -r run lint",
     "collector": "pnpm --filter @aiusage/collector exec tsx src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.7",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "@esbuild-kit/core-utils>esbuild": "0.25.12"
+    }
   }
 }
