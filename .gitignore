@@ -1,0 +1,34 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+.vercel/
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+Thumbs.db
+# local data / databases
+data/
+*.sqlite
+*.sqlite-*
+*.db
+pglite-data/
+# Tauri
+apps/widget-windows/src-tauri/target/
+apps/widget-windows/src-tauri/gen/
+# test artifacts
+test-results/
+playwright-report/
+apps/*/test-results/
+# secrets (never commit)
+*.pem
+*.key
+secrets.json
+device-token*
