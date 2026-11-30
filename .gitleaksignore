@@ -1,0 +1,10 @@
+# Fictional values in automated tests (not real secrets). Each entry is a single
+# finding fingerprint, so any new finding anywhere still fails the scan.
+# - sample widget token used by the Scriptable setup tests
+5f088ebda558fd48f62d5b78dca8907a647c801f:apps/scriptable/test/widget.test.ts:generic-api-key:126
+# - dummy CRON_SECRET of the backend test harness
+a29ce1c2b162f03ad36cf692a6cfa399ece0435e:apps/web/test/helpers.ts:generic-api-key:15
+# - dummy OpenRouter key for the adapter test (fetch is mocked)
+d694a76648c547abbbd620d96623544c06072737:packages/collector/test/adapters-misc.test.ts:generic-api-key:161
+# - well-known example JWT used to test log redaction
+d694a76648c547abbbd620d96623544c06072737:packages/core/test/misc.test.ts:jwt:35
