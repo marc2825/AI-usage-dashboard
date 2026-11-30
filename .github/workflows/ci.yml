@@ -37,13 +37,13 @@ jobs:
         run: pnpm --filter @aiusage/web exec playwright install --with-deps chromium
       - name: E2E (desktop + iPhone viewport)
         run: pnpm --filter @aiusage/web test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: e2e-results
           path: apps/web/test-results
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: collector-tarball
           path: dist/aiusage-collector-*.tgz
@@ -88,7 +88,7 @@ jobs:
           workspaces: apps/widget-windows/src-tauri
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @aiusage/widget-windows tauri build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-widget-installers
           path: |
