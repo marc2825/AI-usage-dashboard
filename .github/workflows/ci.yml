@@ -104,9 +104,12 @@ jobs:
         with:
           fetch-depth: 0
       - name: gitleaks (full history)
-        run: |
-          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.24.3 \
-            git /repo --config /repo/.gitleaks.toml --redact --verbose
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: 'false'
+          GITLEAKS_ENABLE_COMMENTS: 'false'
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
