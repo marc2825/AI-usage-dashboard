@@ -4,6 +4,7 @@
  * time changes (new window). Pure and persisted by the caller.
  */
 import type { WidgetPayload } from '@aiusage/core/view';
+import { formatDurationJa } from '@aiusage/core/format';
 
 export interface NotifyState {
   /** key = accountId|poolKey -> resetsAt (or '') of the window we already notified for */
@@ -22,14 +23,15 @@ export function evaluateNotifications(payload: WidgetPayload, state: NotifyState
   for (const a of payload.accounts) {
     for (const p of a.pools) {
       const key = `${a.id}|${p.key}`;
-      const pct = p.remainingPercent;
-      if (pct === null || p.freshness !== 'fresh') continue;
+      const pct = p.effectiveRemainingPercent;
+      // A nested pool capped by its parent repeats the parent's alert; skip it.
+      if (pct === null || p.freshness !== 'fresh' || p.limitedBy) continue;
       const windowId = p.resetsAt ?? '';
       if (pct < threshold) {
         if (fired[key] === undefined || fired[key] !== windowId) {
           fired[key] = windowId;
-          const when = p.resetInSeconds !== null ? ` Resets in ${Math.round(p.resetInSeconds / 60)} min.` : '';
-          out.push({ key, title: `${a.label}: ${p.label} low`, body: `${Math.round(pct)}% remaining.${when}` });
+          const when = p.resetInSeconds !== null ? `あと${formatDurationJa(p.resetInSeconds)}で回復します。` : '';
+          out.push({ key, title: `${a.label}: ${p.name}が残りわずか`, body: `残り ${Math.round(pct)}%。${when}` });
         }
       } else if (pct >= threshold + 5 && fired[key] !== undefined) {
         delete fired[key];

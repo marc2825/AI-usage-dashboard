@@ -27,6 +27,7 @@
 | Unlicense | 1 | postgres |
 | CC-BY-4.0 | 1 | caniuse-lite（データ） |
 | Apache-2.0 OR MIT | 1 | @tauri-apps/api |
+| OFL-1.1（フォント） | 2 | @fontsource-variable/archivo（Web・Windows widget に同梱）, @fontsource-variable/m-plus-2（Web に同梱）。フォントファイルを改変せず同梱・配信。OFL は再配布可（フォント単体の販売は不可） |
 
 Collector の配布物（`dist/aiusage.mjs`）は zod（MIT）, commander（MIT）, @aiusage/core（MIT）をバンドルする。ライセンス全文は `packages/collector/THIRD_PARTY_NOTICES.md`（パッケージに同梱）。
 

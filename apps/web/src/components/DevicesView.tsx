@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { formatAgo } from '@aiusage/core/format';
+import { formatAgoJa } from '@aiusage/core/format';
 import { deviceStateOf } from '@aiusage/core/view';
-import { api, useTick } from '@/lib/client';
+import { api, useMounted, useTick } from '@/lib/client';
 
 export interface DeviceRow {
   id: string;
@@ -20,7 +20,13 @@ export interface DeviceRow {
   revokedAt: string | null;
 }
 
-const STATE_TEXT: Record<string, string> = { online: 'Online', late: 'Delayed (sleeping or offline?)', offline: 'Offline', stopped: 'Stopped (clean shutdown)', never: 'Never synced' };
+const STATE_TEXT: Record<string, string> = {
+  online: 'オンライン',
+  late: '遅延（スリープまたはオフライン？）',
+  offline: 'オフライン',
+  stopped: '停止（正常終了）',
+  never: '未同期',
+};
 
 export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin: string }) {
   const [devices, setDevices] = useState(initial);
@@ -28,6 +34,7 @@ export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin:
   const [name, setName] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const now = useTick(15_000);
+  const mounted = useMounted();
 
   const reload = async () => setDevices((await api<{ devices: DeviceRow[] }>('/devices')).devices);
   const newCode = async () => {
@@ -35,16 +42,16 @@ export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin:
     try {
       setCode(await api('/devices/pairing-codes', { method: 'POST', body: name ? { deviceName: name } : {} }));
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'failed');
+      setMsg(e instanceof Error ? e.message : '失敗しました');
     }
   };
   const revoke = async (d: DeviceRow) => {
-    if (!confirm(`Revoke "${d.name}"? Its token stops working immediately. Its account data stays.`)) return;
+    if (!confirm(`「${d.name}」の連携を解除しますか？ トークンはすぐに使えなくなります。アカウントのデータは残ります。`)) return;
     await api(`/devices/${d.id}`, { method: 'DELETE' });
     await reload();
   };
   const rename = async (d: DeviceRow) => {
-    const n = prompt('Device name', d.name);
+    const n = prompt('PC の名前', d.name);
     if (!n || n === d.name) return;
     await api(`/devices/${d.id}`, { method: 'PATCH', body: { name: n } });
     await reload();
@@ -53,49 +60,57 @@ export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin:
   const cmd = code ? `aiusage cloud link --server ${origin} --code ${code.code}${name ? ` --name "${name.replace(/"/g, '')}"` : ''}` : '';
   return (
     <div>
-      <section className="card panel" aria-label="Add a device">
-        <h2>Add a PC</h2>
-        <ol className="muted" style={{ paddingLeft: 18, marginTop: 0, fontSize: 14 }}>
+      <section className="section" aria-labelledby="add-h">
+        <h2 id="add-h">PC を追加</h2>
+        <ol className="muted" style={{ paddingLeft: 20, marginTop: 0, fontSize: 14 }}>
           <li>
-            Install the collector on the PC (Node.js 22+; see docs/setup-windows.md), then check it with <span className="code">aiusage doctor</span>.
+            PC にコレクターを入れ（Node.js 22 以上。docs/setup-windows.md 参照）、<span className="code">aiusage doctor</span> で確認します。
           </li>
-          <li>Create a one-time pairing code here (valid for 10 minutes).</li>
-          <li>Run the shown command on that PC, then start the collector: <span className="code">aiusage daemon</span></li>
+          <li>ここで使い捨てのペアリングコードを作ります（10分間有効）。</li>
+          <li>
+            表示されたコマンドを PC で実行し、コレクターを起動します: <span className="code">aiusage daemon</span>
+          </li>
         </ol>
         <div className="row">
-          <input className="input" style={{ maxWidth: 260 }} placeholder="Device name (optional)" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label="Device name" />
+          <input className="input" style={{ maxWidth: 260 }} placeholder="PC の名前（任意）" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} aria-label="PC の名前" />
           <button className="btn btn-primary" type="button" onClick={() => void newCode()}>
-            Create pairing code
+            ペアリングコードを作成
           </button>
         </div>
         {code && (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 28, fontWeight: 700, letterSpacing: 2 }} className="num" aria-label="Pairing code">
+          <div style={{ marginTop: 16 }}>
+            <div className="big-code n" aria-label="ペアリングコード">
               {code.code}
             </div>
-            <p className="muted" style={{ fontSize: 13 }}>Expires {new Date(code.expiresAt).toLocaleTimeString()}. Run on the PC:</p>
+            <p className="muted" style={{ fontSize: 13 }}>
+              {mounted ? new Date(code.expiresAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''} まで有効。PC で実行:
+            </p>
             <pre className="code">{cmd}</pre>
-            <button className="btn" type="button" onClick={() => void navigator.clipboard?.writeText(cmd)}>
-              Copy command
+            <button className="btn btn-sm" type="button" onClick={() => void navigator.clipboard?.writeText(cmd)}>
+              コマンドをコピー
             </button>
           </div>
         )}
-        {msg && <p className="muted" role="alert">{msg}</p>}
+        {msg && (
+          <p className="muted" role="alert">
+            {msg}
+          </p>
+        )}
       </section>
 
-      <section className="card panel" aria-label="Devices">
-        <h2>Linked devices</h2>
+      <section className="section" aria-labelledby="list-h">
+        <h2 id="list-h">連携中の PC</h2>
         {devices.length === 0 ? (
-          <p className="muted">No devices yet.</p>
+          <p className="muted">まだありません。</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>Name</th>
-                  <th>State</th>
-                  <th>Last seen</th>
-                  <th>Collector</th>
+                  <th>名前</th>
+                  <th>状態</th>
+                  <th>最終確認</th>
+                  <th>コレクター</th>
                   <th />
                 </tr>
               </thead>
@@ -105,26 +120,26 @@ export function DevicesView({ initial, origin }: { initial: DeviceRow[]; origin:
                   return (
                     <tr key={d.id}>
                       <td>
-                        <strong>{d.name}</strong>
+                        <strong style={{ fontWeight: 500 }}>{d.name}</strong>
                         <div className="faint" style={{ fontSize: 12 }}>{d.platform ?? ''}</div>
                       </td>
                       <td>
-                        <span className="row" style={{ gap: 6 }}>
+                        <span className="row" style={{ gap: 8 }}>
                           <span className={`dot dot-${state}`} aria-hidden="true" />
                           {STATE_TEXT[state]}
                         </span>
-                        {d.lastResumeGapSeconds ? <div className="faint" style={{ fontSize: 12 }}>last resume after {Math.round(d.lastResumeGapSeconds / 60)} min gap</div> : null}
-                        {d.lifecycle === 'restarted_after_crash' ? <div className="faint" style={{ fontSize: 12 }}>restarted after an unexpected exit</div> : null}
-                        {d.clockSkewSeconds && Math.abs(d.clockSkewSeconds) > 120 ? <div className="faint" style={{ fontSize: 12 }}>clock off by {Math.round(d.clockSkewSeconds / 60)} min (corrected)</div> : null}
+                        {d.lastResumeGapSeconds ? <div className="faint" style={{ fontSize: 12 }}>直近の復帰: {Math.round(d.lastResumeGapSeconds / 60)} 分の空白のあと</div> : null}
+                        {d.lifecycle === 'restarted_after_crash' ? <div className="faint" style={{ fontSize: 12 }}>予期しない終了から再起動</div> : null}
+                        {d.clockSkewSeconds && Math.abs(d.clockSkewSeconds) > 120 ? <div className="faint" style={{ fontSize: 12 }}>時計のずれ {Math.round(d.clockSkewSeconds / 60)} 分（補正済み）</div> : null}
                       </td>
-                      <td className="num">{d.lastSeenAt ? formatAgo(d.lastSeenAt, new Date(now)) : '—'}</td>
-                      <td className="num">{d.collectorVersion ?? '—'}</td>
+                      <td className="n">{d.lastSeenAt ? formatAgoJa(d.lastSeenAt, new Date(now)) : '—'}</td>
+                      <td className="n">{d.collectorVersion ?? '—'}</td>
                       <td style={{ whiteSpace: 'nowrap' }}>
-                        <button className="btn btn-ghost" type="button" onClick={() => void rename(d)}>
-                          Rename
+                        <button className="btn btn-ghost btn-sm" type="button" onClick={() => void rename(d)}>
+                          名前を変更
                         </button>
-                        <button className="btn btn-danger" type="button" onClick={() => void revoke(d)}>
-                          Revoke
+                        <button className="btn btn-danger btn-sm" type="button" onClick={() => void revoke(d)}>
+                          連携解除
                         </button>
                       </td>
                     </tr>

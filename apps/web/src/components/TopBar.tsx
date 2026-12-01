@@ -6,86 +6,107 @@ import { useEffect, useState } from 'react';
 import { api } from '@/lib/client';
 
 const LINKS: Array<[string, string]> = [
-  ['/', 'Dashboard'],
-  ['/devices', 'Devices'],
-  ['/settings', 'Settings'],
+  ['/', 'ホーム'],
+  ['/devices', 'デバイス'],
+  ['/settings', '設定'],
 ];
 
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>('system');
+export type Theme = 'dark' | 'light' | 'system';
+export const THEME_TEXT: Record<Theme, string> = { dark: 'ダーク', light: 'ライト', system: '自動' };
+const THEME_EVENT = 'aiu-theme-change';
+
+function readTheme(): Theme {
+  try {
+    const t = localStorage.getItem('aiu-theme');
+    if (t === 'light' || t === 'system') return t;
+  } catch {
+    /* ignore */
+  }
+  return 'dark';
+}
+
+function applyTheme(t: Theme) {
+  try {
+    if (t === 'dark') localStorage.removeItem('aiu-theme');
+    else localStorage.setItem('aiu-theme', t);
+  } catch {
+    /* ignore */
+  }
+  if (t === 'dark') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+/** Current theme (dark is the default) and a setter shared by every theme control. */
+export function useTheme(): [Theme, (t: Theme) => void] {
+  const [theme, setTheme] = useState<Theme>('dark');
   useEffect(() => {
-    try {
-      const t = localStorage.getItem('aiu-theme');
-      if (t === 'light' || t === 'dark') setTheme(t);
-    } catch {
-      /* ignore */
-    }
+    const sync = () => setTheme(readTheme());
+    sync();
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
   }, []);
-  const apply = (t: 'system' | 'light' | 'dark') => {
-    setTheme(t);
-    try {
-      if (t === 'system') localStorage.removeItem('aiu-theme');
-      else localStorage.setItem('aiu-theme', t);
-    } catch {
-      /* ignore */
-    }
-    if (t === 'system') document.documentElement.removeAttribute('data-theme');
-    else document.documentElement.setAttribute('data-theme', t);
-  };
-  const next = theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system';
+  return [theme, applyTheme];
+}
+
+export function ThemeToggle() {
+  const [theme, set] = useTheme();
+  const next: Theme = theme === 'dark' ? 'light' : theme === 'light' ? 'system' : 'dark';
   return (
-    <button className="btn btn-ghost btn-icon" type="button" onClick={() => apply(next)} aria-label={`Theme: ${theme}. Switch to ${next}`} title={`Theme: ${theme}`}>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        {theme === 'dark' ? (
-          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
-        ) : theme === 'light' ? (
-          <>
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
-          </>
-        ) : (
-          <>
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
-          </>
-        )}
-      </svg>
+    <button className="linkbtn hide-narrow" type="button" onClick={() => set(next)} aria-label={`テーマ: ${THEME_TEXT[theme]}（${THEME_TEXT[next]}に切り替え）`}>
+      {THEME_TEXT[theme]}
     </button>
   );
 }
 
-export function TopBar() {
-  const path = usePathname();
-  const logout = async () => {
+export function ThemeChoice() {
+  const [theme, set] = useTheme();
+  return (
+    <div className="seg-ctl" role="group" aria-label="テーマ">
+      {(['dark', 'light', 'system'] as const).map((t) => (
+        <button key={t} type="button" aria-pressed={theme === t} onClick={() => set(t)}>
+          {THEME_TEXT[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export async function logout() {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } finally {
     try {
-      await api('/auth/logout', { method: 'POST' });
-    } finally {
-      try {
-        localStorage.removeItem('aiu-last-latest');
-      } catch {
-        /* ignore */
-      }
-      window.location.href = '/login';
+      localStorage.removeItem('aiu-last-latest');
+    } catch {
+      /* ignore */
     }
-  };
+    window.location.href = '/login';
+  }
+}
+
+export function TopBar({ children }: { children?: React.ReactNode }) {
+  const path = usePathname();
   return (
     <header className="topbar">
       <div className="topbar-inner">
         <Link href="/" className="brand">
-          <img src="/icon.svg" alt="" width={22} height={22} />
-          <span className="brand-text">AI Usage</span>
+          AI Usage
         </Link>
-        <nav className="nav" aria-label="Main">
+        <nav className="nav" aria-label="メイン">
           {LINKS.map(([href, label]) => (
             <Link key={href} href={href} aria-current={(href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined}>
               {label}
             </Link>
           ))}
-          <ThemeToggle />
-          <button className="btn btn-ghost" type="button" onClick={logout} style={{ fontSize: 14 }}>
-            Sign out
-          </button>
         </nav>
+        <div className="top-right">
+          {children}
+          <ThemeToggle />
+          <button className="linkbtn hide-narrow" type="button" onClick={() => void logout()}>
+            ログアウト
+          </button>
+        </div>
       </div>
     </header>
   );

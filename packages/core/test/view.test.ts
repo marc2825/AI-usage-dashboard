@@ -36,7 +36,7 @@ describe('buildWidgetPayload', () => {
     const byKey = Object.fromEntries(pools.map((q) => [q.key, q]));
     expect(byKey.x!.remainingPercent).toBe(0);
     expect(byKey.x!.level).toBe('critical');
-    expect(byKey.x!.levelText).toBe('Exhausted');
+    expect(byKey.x!.levelText).toBe('上限到達');
     expect(byKey.y!.remainingPercent).toBeNull();
     expect(byKey.y!.level).toBe('unknown');
     expect(byKey.z!.remainingPercent).toBe(82);
@@ -100,7 +100,7 @@ describe('buildWidgetPayload', () => {
       { now },
     );
     expect(p.summary.attention).toBe(2);
-    expect(p.accounts.find((a) => a.id === 'err')!.statusText).toBe('Sign-in required');
+    expect(p.accounts.find((a) => a.id === 'err')!.statusText).toBe('要サインイン');
   });
 
   it('orders parent pools before child pools (e.g. weekly before Fable share)', () => {

@@ -92,6 +92,8 @@ function windowPool(
     unit: 'percent',
     windowKind: windowKindFromSeconds(secs),
     windowSeconds: secs,
+    // Limits other than the main "codex" one apply to specific models only.
+    ...(limitId === 'codex' ? {} : { models: [limitName || limitId] }),
     sharedWith: SHARED,
     usedPercent: w.usedPercent,
     resetsAt: epochToIso(w.resetsAt),

@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/), versioning: [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- New interface ("instrument list") on every surface, Japanese UI, dark theme by default (light / auto selectable):
+  - Accounts grouped into **使える / 回復待ち / 取得できない**; the lead value is the usable amount (the tighter of the 5-hour and weekly windows) or, when waiting, the recovery time.
+  - 20-segment meters per window, inline account detail, filter tabs, search and keyboard shortcuts (`/ R ↑↓ Enter T Esc`).
+  - Self-hosted fonts (Archivo, M PLUS 2; OFL).
+- Windows widget and Scriptable widget redesigned to match (lead value + 5-hour / weekly meters); Japanese messages and tray menu.
+- `@aiusage/core` view model: effective remaining for nested pools (a model share is capped by its parent), column slots, account category, binding window, next reset, `board` sort, Japanese labels and time formatting.
+- Codex model-specific limits are tagged with their model so they are kept out of the main 5-hour column.
+
+### Added
+
+- **Clock view**: a 12-hour dial with arcs from now to each account's 5-hour reset (waiting accounts emphasised) and an 8-day strip of weekly resets — in the dashboard (`T`), the Windows widget (◷), and the iPhone widget (`dial` parameter, lock-screen circular).
+- Widget API: `sort=board`.
+
 ## [0.1.0] - 2026-11-29 (unreleased)
 
 ### Added

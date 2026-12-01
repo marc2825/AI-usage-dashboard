@@ -14,6 +14,10 @@
       "types": "./src/view.ts",
       "default": "./src/view.ts"
     },
+    "./dial": {
+      "types": "./src/dial.ts",
+      "default": "./src/dial.ts"
+    },
     "./quota": {
       "types": "./src/quota.ts",
       "default": "./src/quota.ts"

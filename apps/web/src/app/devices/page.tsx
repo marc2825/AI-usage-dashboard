@@ -17,8 +17,8 @@ export default async function DevicesPage() {
     <>
       <TopBar />
       <main className="shell">
-        <h1 className="page-title">Devices</h1>
-        <p className="page-sub">PCs running the collector. Each device has its own write-only token that can be revoked here.</p>
+        <h1 className="page-title">デバイス</h1>
+        <p className="page-sub">コレクターを動かしている PC です。PC ごとに書き込み専用のトークンがあり、ここで無効にできます。</p>
         <DevicesView initial={JSON.parse(JSON.stringify(rows)) as DeviceRow[]} origin={origin} />
       </main>
     </>

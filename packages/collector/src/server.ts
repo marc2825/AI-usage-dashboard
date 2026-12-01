@@ -57,7 +57,7 @@ export function handleLocalRequest(req: IncomingMessage, res: ServerResponse, o:
     const sort = (url.searchParams.get('sort') ?? 'priority') as SortMode;
     const limit = Number(url.searchParams.get('limit') ?? 0) || undefined;
     const payload = localWidgetPayload(o.getConfig(), loadStore(o.paths), {
-      sort: ['priority', 'remaining', 'reset'].includes(sort) ? sort : 'priority',
+      sort: ['board', 'priority', 'remaining', 'reset'].includes(sort) ? sort : 'priority',
       limit,
     });
     return send(res, 200, payload);

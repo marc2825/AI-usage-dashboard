@@ -169,7 +169,7 @@ describe('sync', () => {
     const w = await call(app, '/widget', { cookie });
     const p = Object.fromEntries(w.body.accounts[0].pools.map((x: any) => [x.key, x]));
     expect(p.exhausted.remainingPercent).toBe(0);
-    expect(p.exhausted.levelText).toBe('Exhausted');
+    expect(p.exhausted.levelText).toBe('上限到達');
     expect(p.unknown.remainingPercent).toBeNull();
     expect(p.unknown.level).toBe('unknown');
   });

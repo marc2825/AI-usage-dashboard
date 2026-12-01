@@ -1,13 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildWidgetPayload, type AccountInput, type DeviceInput, type SortMode, type WidgetAccount, type WidgetPool } from '@aiusage/core/view';
-import { formatAgo, formatDuration, formatPercent } from '@aiusage/core/format';
-import { PROVIDERS, PROVIDER_ORDER, usageUrlFor } from '@aiusage/core/providers';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buildWidgetPayload, type AccountCategory, type AccountInput, type DeviceInput, type WidgetAccount, type WidgetPool } from '@aiusage/core/view';
+import { formatAgoJa, formatClock, formatDurationJa } from '@aiusage/core/format';
+import { usageUrlFor } from '@aiusage/core/providers';
 import type { Thresholds } from '@aiusage/core/quota';
-import { api, useTick } from '@/lib/client';
-import { LevelIcon, MiniMeter, PoolMeter } from './Meter';
+import { api, useMounted, useTick } from '@/lib/client';
+import { ClockView } from './Dial';
+import { PoolDetail, Segments, shortValue } from './Meter';
+import { TopBar } from './TopBar';
 
 export interface LatestData {
   generatedAt: string;
@@ -16,176 +18,218 @@ export interface LatestData {
   devices: DeviceInput[];
 }
 
-type View = 'accounts' | 'compact' | 'quotas';
+type View = 'list' | 'clock';
 const CACHE_KEY = 'aiu-last-latest';
-const PREFS_KEY = 'aiu-dashboard-prefs';
+const PREFS_KEY = 'aiu-dashboard-prefs-v2';
 
 interface Prefs {
   view: View;
-  sort: SortMode;
-  detail: boolean;
   showHidden: boolean;
-  groupByProvider: boolean;
 }
-const DEFAULT_PREFS: Prefs = { view: 'accounts', sort: 'priority', detail: false, showHidden: false, groupByProvider: true };
+const DEFAULT_PREFS: Prefs = { view: 'list', showHidden: false };
 
 function loadPrefs(): Prefs {
   try {
-    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') };
+    const p = { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') } as Prefs;
+    return { view: p.view === 'clock' ? 'clock' : 'list', showHidden: !!p.showHidden };
   } catch {
     return DEFAULT_PREFS;
   }
 }
 
-function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: Array<[T, string]>; onChange: (v: T) => void; label: string }) {
-  return (
-    <div className="seg" role="group" aria-label={label}>
-      {options.map(([v, l]) => (
-        <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
+const CATEGORY_TEXT: Record<AccountCategory, string> = { available: '使える', waiting: '回復待ち', unavailable: '取得できない' };
+const GROUP_TEXT: Record<AccountCategory, string> = {
+  available: '使える — 残りが多い順',
+  waiting: '回復待ち — 回復が近い順',
+  unavailable: '取得できない',
+};
+const SLOT_TEXT = { short: '5時間枠', weekly: '週間枠' } as const;
+const DEVICE_TEXT: Record<string, string> = { online: '', late: '（遅延）', offline: '（オフライン）', stopped: '（停止）', never: '（未同期）' };
 
-function StatusBadge({ a }: { a: WidgetAccount }) {
-  if (a.status === 'ok') return null;
-  const cls = a.status === 'auth_required' || a.status === 'error' ? 'badge badge-error' : 'badge badge-warn';
+const poolOf = (a: WidgetAccount, key: string | null) => (key ? a.pools.find((p) => p.key === key) ?? null : null);
+const pct = (v: number | null) => (v === null ? '—' : String(Math.round(v)));
+
+/** Value + 20-segment meter for one column. */
+function MeterCell({ pool, waitingOn }: { pool: WidgetPool | null; waitingOn: boolean }) {
+  if (!pool) return <span className="mt"><span className="v none n">—</span></span>;
+  const v = pool.effectiveRemainingPercent;
+  const crit = pool.level === 'critical' || waitingOn;
   return (
-    <span className={cls} title={a.errorMessage ?? undefined}>
-      {a.status === 'auth_required' ? '🔒 ' : '⚠ '}
-      {a.statusText}
+    <span className="mt">
+      <span className={`v n${v === null ? ' none' : crit ? ' crit-t' : ''}`}>{pct(v)}</span>
+      {v === null ? (
+        <span className="note">{pool.freshness === 'reset_passed' ? 'リセット済み・更新待ち' : '不明'}</span>
+      ) : (
+        <Segments percent={v} level={pool.level} stale={pool.freshness === 'stale'} label={`${pool.name} 残り`} />
+      )}
     </span>
   );
 }
 
-function AccountCard({
+function Lead({ a, clock }: { a: WidgetAccount; clock: (iso: string | null) => string }) {
+  if (a.category === 'unavailable') return <span className="lead none n">—</span>;
+  if (a.category === 'waiting' && a.nextReset) {
+    return (
+      <span className="lead t n" aria-label={`${clock(a.nextReset.resetsAt)} に回復`}>
+        {clock(a.nextReset.resetsAt)}
+      </span>
+    );
+  }
+  if (a.usablePercent !== null) {
+    return (
+      <span className={`lead n${a.category === 'waiting' ? ' crit-t' : ''}`}>
+        {Math.round(a.usablePercent)}
+        <small>%</small>
+      </span>
+    );
+  }
+  if (a.pools.some((p) => p.level === 'unlimited')) return <span className="lead n">∞</span>;
+  return <span className="lead none n">—</span>;
+}
+
+function subLine(a: WidgetAccount, now: Date): React.ReactNode {
+  const parts: React.ReactNode[] = [a.serviceName];
+  if (a.plan) parts.push(a.plan);
+  if (a.status !== 'ok' && a.category !== 'unavailable') parts.push(<span className="warn-t">{a.statusText}</span>);
+  if (a.stale && a.lastObservedAt) parts.push(<span className="stale-tag">{formatAgoJa(a.lastObservedAt, now)}の値</span>);
+  return parts.map((p, i) => (
+    <Fragment key={i}>
+      {i ? '・' : ''}
+      {p}
+    </Fragment>
+  ));
+}
+
+function Others({ a }: { a: WidgetAccount }) {
+  const others = a.pools.filter((p) => p.slot === 'other');
+  const lines: React.ReactNode[] = others.slice(0, 2).map((p) => (
+    <div key={p.key}>
+      <span title={p.label}>{p.name}</span>
+      <b className={`n${p.level === 'critical' ? ' crit-t' : ''}`}>{shortValue(p)}</b>
+    </div>
+  ));
+  const limited = others.find((p) => p.limitedBy);
+  if (limited) lines.push(<div key="lim"><span>{limited.limitedBy}が上限</span></div>);
+  if (others.length > 2) lines.push(<div key="more"><span>ほか {others.length - 2} 件</span></div>);
+  return <span className="ex">{lines}</span>;
+}
+
+function NextCell({ a, clock }: { a: WidgetAccount; clock: (iso: string | null) => string }) {
+  const r = a.nextReset;
+  if (!r) return <span className="nx" />;
+  const where = r.slot === 'short' || r.slot === 'weekly' ? SLOT_TEXT[r.slot] : a.pools.find((p) => p.key === r.key)?.name ?? '';
+  return (
+    <span className="nx">
+      <b className="n">{a.category === 'waiting' ? `あと${formatDurationJa(r.resetInSeconds)}` : clock(r.resetsAt)}</b>
+      {where}
+    </span>
+  );
+}
+
+function Mini({ a }: { a: WidgetAccount }) {
+  const rows = (['short', 'weekly'] as const)
+    .map((s) => ({ s, p: poolOf(a, a.slots[s]) }))
+    .filter((x): x is { s: 'short' | 'weekly'; p: WidgetPool } => !!x.p);
+  if (!rows.length) {
+    const o = a.pools[0];
+    return o ? <span className="mini"><span>{o.name}</span><span /><span className="v n">{shortValue(o)}</span></span> : null;
+  }
+  return (
+    <span className="mini">
+      {rows.map(({ s, p }) => (
+        <Fragment key={s}>
+          <span>{s === 'short' ? '5時間' : '週間'}</span>
+          <Segments percent={p.effectiveRemainingPercent} level={p.level} small stale={p.freshness === 'stale'} label={`${p.name} 残り`} />
+          <span className={`v n${p.level === 'critical' ? ' crit-t' : ''}`}>{pct(p.effectiveRemainingPercent)}</span>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+function AccountRow({
   a,
   now,
-  detail,
+  clock,
+  open,
+  focused,
+  onToggle,
+  onFocus,
   onFavorite,
-  onMove,
 }: {
   a: WidgetAccount;
-  now: number;
-  detail: boolean;
-  onFavorite: (a: WidgetAccount) => void;
-  onMove?: (a: WidgetAccount, dir: -1 | 1) => void;
+  now: Date;
+  clock: (iso: string | null) => string;
+  open: boolean;
+  focused: boolean;
+  onToggle: () => void;
+  onFocus: () => void;
+  onFavorite: () => void;
 }) {
   const usage = usageUrlFor(a.provider, a.service);
+  const short = poolOf(a, a.slots.short);
+  const weekly = poolOf(a, a.slots.weekly);
   return (
-    <article className="card acct" aria-label={`${a.label} (${a.providerName})`}>
-      <div className="acct-head">
-        <div style={{ minWidth: 0 }}>
-          <div className="acct-title">
-            <Link href={`/accounts/${a.id}`}>{a.label}</Link>
-            {a.plan ? <span className="muted" style={{ fontWeight: 400 }}> — {a.plan}</span> : null}
-          </div>
-          <div className="acct-meta">
-            {a.service ? (PROVIDERS as Record<string, { services: Record<string, { name: string }> }>)[a.provider]?.services[a.service]?.name ?? a.service : a.providerName}
-            {a.emailMasked ? ` · ${a.emailMasked}` : ''}
-          </div>
-        </div>
-        <div className="acct-actions">
-          <StatusBadge a={a} />
-          {onMove && detail ? (
-            <>
-              <button className="btn btn-ghost btn-icon" type="button" aria-label="Move up" onClick={() => onMove(a, -1)}>
-                ↑
-              </button>
-              <button className="btn btn-ghost btn-icon" type="button" aria-label="Move down" onClick={() => onMove(a, 1)}>
-                ↓
-              </button>
-            </>
-          ) : null}
-          <button className="star" type="button" aria-pressed={a.favorite} aria-label={a.favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={() => onFavorite(a)}>
-            {a.favorite ? '★' : '☆'}
-          </button>
-        </div>
+    <div className={`acct${focused ? ' focused' : ''}`} data-account={a.id}>
+      <div
+        className="arow"
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={`${a.label}（${a.serviceName}）`}
+        onClick={onToggle}
+        onFocus={onFocus}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
+      >
+        <Lead a={a} clock={clock} />
+        <span className="who">
+          <b>
+            {a.favorite ? <span className="star-mark" aria-label="お気に入り">★</span> : null}
+            {a.label}
+          </b>
+          <span>{subLine(a, now)}</span>
+        </span>
+        {a.category === 'unavailable' ? (
+          <span className="why">
+            {a.status === 'ok' ? 'まだ使用量が届いていません' : a.statusText}
+            {a.errorMessage ? `：${a.errorMessage}` : ''}
+          </span>
+        ) : (
+          <>
+            <MeterCell pool={short} waitingOn={a.category === 'waiting' && a.bindingKey === short?.key} />
+            <MeterCell pool={weekly} waitingOn={a.category === 'waiting' && a.bindingKey === weekly?.key} />
+            <Others a={a} />
+            <NextCell a={a} clock={clock} />
+            <Mini a={a} />
+          </>
+        )}
       </div>
-      {a.pools.length ? (
-        a.pools.map((p) => <PoolMeter key={p.key} pool={p} now={now} showSource={detail} />)
-      ) : (
-        <div className="muted" style={{ fontSize: 14 }}>
-          Usage: unavailable{a.errorMessage ? ` — ${a.errorMessage}` : ''}
+      {open && (
+        <div className="detail">
+          <div>{a.pools.length ? a.pools.map((p) => <PoolDetail key={p.key} p={p} now={now} clock={clock} />) : <p className="muted">このアカウントの使用量は取得できていません。</p>}</div>
+          <div className="dside">
+            <div className="row">
+              <button type="button" className="fav" aria-pressed={a.favorite} onClick={onFavorite}>
+                {a.favorite ? '★ お気に入り' : '☆ お気に入りに追加'}
+              </button>
+            </div>
+            <Link href={`/accounts/${a.id}`}>詳細と履歴 →</Link>
+            {usage ? (
+              <a href={usage} target="_blank" rel="noopener noreferrer">
+                公式の使用量ページ ↗
+              </a>
+            ) : null}
+            {a.emailMasked ? <span>{a.emailMasked}</span> : null}
+            {a.deviceNames.length ? <span>取得元: {a.deviceNames.join('、')}</span> : null}
+            {a.checkedAt ? <span>確認: {formatAgoJa(a.checkedAt, now)}</span> : null}
+          </div>
         </div>
       )}
-      {(detail || a.status !== 'ok') && (
-        <div className="acct-foot">
-          {a.deviceNames.length ? <span>Devices: {a.deviceNames.join(', ')}</span> : null}
-          {a.checkedAt ? <span>· checked {formatAgo(a.checkedAt, new Date(now))}</span> : null}
-          {usage ? (
-            <a href={usage} target="_blank" rel="noopener noreferrer" style={{ marginLeft: 'auto' }}>
-              Official usage page ↗
-            </a>
-          ) : null}
-        </div>
-      )}
-    </article>
-  );
-}
-
-function CompactRow({ a, now }: { a: WidgetAccount; now: number }) {
-  const pools = a.pools.slice(0, 2);
-  return (
-    <div className="card compact-row">
-      <div className="compact-name">
-        <Link href={`/accounts/${a.id}`} style={{ color: 'var(--text)' }}>
-          {a.favorite ? '★ ' : ''}
-          {a.label}
-        </Link>
-        {a.status !== 'ok' ? <span className="faint" style={{ fontWeight: 400 }}> · {a.statusText}</span> : null}
-      </div>
-      {pools.length ? pools.map((p) => <MiniMeter key={p.key} pool={p} now={now} />) : <span className="faint">Usage: unavailable</span>}
-    </div>
-  );
-}
-
-function QuotaTable({ accounts, now, sort }: { accounts: WidgetAccount[]; now: number; sort: SortMode }) {
-  const rows: Array<{ a: WidgetAccount; p: WidgetPool }> = accounts.flatMap((a) => a.pools.map((p) => ({ a, p })));
-  rows.sort((x, y) => {
-    if (sort === 'reset') return (x.p.resetInSeconds ?? 9e15) - (y.p.resetInSeconds ?? 9e15);
-    if (sort === 'remaining') return (x.p.remainingPercent ?? 1e9) - (y.p.remainingPercent ?? 1e9);
-    return 0;
-  });
-  if (!rows.length) return <div className="empty">No quotas yet.</div>;
-  return (
-    <div className="card table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Quota</th>
-            <th>Account</th>
-            <th>Remaining</th>
-            <th>Resets</th>
-            <th>Updated</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ a, p }) => (
-            <tr key={`${a.id}:${p.key}`}>
-              <td>
-                {p.label}
-                {p.parentKey ? <span className="faint"> (within {a.pools.find((x) => x.key === p.parentKey)?.label ?? p.parentKey})</span> : null}
-              </td>
-              <td>
-                <Link href={`/accounts/${a.id}`}>{a.label}</Link> <span className="faint">{a.providerName}</span>
-              </td>
-              <td className="num">
-                <span className="lvl">
-                  <LevelIcon level={p.level} /> {p.remainingPercent === null ? p.levelText : formatPercent(p.remainingPercent)}
-                </span>
-              </td>
-              <td className="num">{p.resetsAt ? formatDuration(Math.max(0, (new Date(p.resetsAt).getTime() - now) / 1000)) : p.resetText ?? '—'}</td>
-              <td className="num">
-                {p.freshness === 'stale' ? '⚠ ' : ''}
-                {formatAgo(p.observedAt, new Date(now))}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -193,11 +237,18 @@ function QuotaTable({ accounts, now, sort }: { accounts: WidgetAccount[]; now: n
 export function Dashboard({ initial }: { initial: LatestData }) {
   const [data, setData] = useState<LatestData>(initial);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  const [filter, setFilter] = useState<AccountCategory | null>(null);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<Set<string>>(new Set());
+  const [focusId, setFocusId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [offline, setOffline] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const now = useTick(30_000);
+  const now = useTick(30_000, initial.generatedAt);
+  const mounted = useMounted();
   const loaded = useRef(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setPrefs(loadPrefs());
@@ -238,7 +289,7 @@ export function Dashboard({ initial }: { initial: LatestData }) {
       } catch {
         /* ignore */
       }
-      setError(e instanceof Error ? e.message : 'refresh failed');
+      setError(e instanceof Error ? e.message : '更新に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -261,156 +312,220 @@ export function Dashboard({ initial }: { initial: LatestData }) {
     };
   }, [initial, refresh]);
 
+  const nowDate = useMemo(() => new Date(now), [now]);
+  // Clock times depend on the viewer's time zone, so they are rendered after hydration only.
+  const clock = useCallback((iso: string | null) => (mounted && iso ? formatClock(iso, nowDate) : '—'), [mounted, nowDate]);
+
   const payload = useMemo(
     () =>
       buildWidgetPayload(data.accounts, data.devices, {
-        now: new Date(now),
+        now: nowDate,
         thresholds: data.settings.thresholds,
         staleAfterSeconds: data.settings.staleAfterMinutes * 60,
-        sort: prefs.sort,
+        sort: 'board',
         includeHidden: prefs.showHidden,
       }),
-    [data, now, prefs.sort, prefs.showHidden],
+    [data, nowDate, prefs.showHidden],
   );
 
-  const lastSync = data.devices.reduce<string | null>((m, d) => (d.lastSeenAt && (!m || d.lastSeenAt > m) ? d.lastSeenAt : m), null);
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return payload.accounts.filter(
+      (a) =>
+        (!filter || a.category === filter) &&
+        (!q || [a.label, a.providerName, a.serviceName, a.plan ?? '', a.emailMasked ?? ''].some((s) => s.toLowerCase().includes(q))),
+    );
+  }, [payload.accounts, filter, query]);
+
   const hiddenCount = data.accounts.filter((a) => a.hidden).length;
+  const lastSync = data.devices.reduce<string | null>((m, d) => (d.lastSeenAt && (!m || d.lastSeenAt > m) ? d.lastSeenAt : m), null);
 
   const toggleFavorite = async (a: WidgetAccount) => {
     setData((d) => ({ ...d, accounts: d.accounts.map((x) => (x.id === a.id ? { ...x, favorite: !a.favorite } : x)) }));
     try {
       await api(`/accounts/${a.id}`, { method: 'PATCH', body: { favorite: !a.favorite } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'update failed');
+      setError(e instanceof Error ? e.message : '更新に失敗しました');
       void refresh();
     }
   };
+  const toggleOpen = (id: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
-  const move = async (a: WidgetAccount, dir: -1 | 1) => {
-    const ids = payload.accounts.map((x) => x.id);
-    const i = ids.indexOf(a.id);
-    const j = i + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
-    setData((d) => ({ ...d, accounts: d.accounts.map((x) => ({ ...x, sortOrder: ids.indexOf(x.id) === -1 ? x.sortOrder : ids.indexOf(x.id) })) }));
-    setPrefs((p) => ({ ...p, sort: 'priority' }));
-    try {
-      await api('/accounts/reorder', { method: 'POST', body: { ids } });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'reorder failed');
-    }
-  };
+  // Keyboard: / search, R refresh, T clock, ↑↓ (or j/k) move, Enter open, Esc close.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (typing) {
+        if (e.key === 'Escape' && t === searchRef.current) {
+          setQuery('');
+          searchRef.current?.blur();
+        }
+        return;
+      }
+      const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('.arow') ?? []);
+      const idx = rows.findIndex((r) => r === document.activeElement);
+      if (e.key === '/') {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        void refresh();
+      } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault();
+        setPrefs((p) => ({ ...p, view: p.view === 'clock' ? 'list' : 'clock' }));
+      } else if (e.key === 'ArrowDown' || e.key === 'j') {
+        if (!rows.length) return;
+        e.preventDefault();
+        rows[Math.min(rows.length - 1, idx + 1)]?.focus();
+      } else if (e.key === 'ArrowUp' || e.key === 'k') {
+        if (!rows.length) return;
+        e.preventDefault();
+        rows[Math.max(0, idx === -1 ? 0 : idx - 1)]?.focus();
+      } else if (e.key === 'Escape') {
+        setOpen(new Set());
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [refresh]);
 
-  const groups = useMemo(() => {
-    if (!prefs.groupByProvider || prefs.sort !== 'priority') return [{ provider: null as string | null, accounts: payload.accounts }];
-    const by = new Map<string, WidgetAccount[]>();
-    for (const a of payload.accounts) by.set(a.provider, [...(by.get(a.provider) ?? []), a]);
-    return [...by.entries()]
-      .sort((x, y) => {
-        const fx = x[1].some((a) => a.favorite) ? 0 : 1;
-        const fy = y[1].some((a) => a.favorite) ? 0 : 1;
-        return fx - fy || PROVIDER_ORDER.indexOf(x[0] as never) - PROVIDER_ORDER.indexOf(y[0] as never);
-      })
-      .map(([provider, accounts]) => ({ provider, accounts }));
-  }, [payload.accounts, prefs.groupByProvider, prefs.sort]);
+  const counts = payload.summary;
+  const groups = (['available', 'waiting', 'unavailable'] as const)
+    .map((c) => ({ c, accounts: visible.filter((a) => a.category === c) }))
+    .filter((g) => g.accounts.length);
+
+  const syncLine = (
+    <span className="sync-line" aria-live="polite">
+      {lastSync ? (
+        <>
+          <span className="n">{mounted ? formatClock(lastSync, nowDate) : '—'}</span> に同期
+          {payload.devices.length ? ' — ' : ''}
+          {payload.devices.map((d, i) => (
+            <Fragment key={d.id}>
+              {i ? '、' : ''}
+              {d.name} {formatAgoJa(d.lastSeenAt, nowDate)}
+              {DEVICE_TEXT[d.state]}
+            </Fragment>
+          ))}
+        </>
+      ) : (
+        '未同期'
+      )}
+    </span>
+  );
 
   return (
-    <div>
-      <div className="toolbar">
-        <div className="status-strip" aria-live="polite">
-          <span>
-            Last synced: <strong className="num">{lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'never'}</strong>
-            {lastSync ? <span className="faint"> ({formatAgo(lastSync, new Date(now))})</span> : null}
-          </span>
-          {payload.devices.map((d) => (
-            <span key={d.id} className="dev" title={d.lastSeenAt ? `Last seen ${new Date(d.lastSeenAt).toLocaleString()}` : 'Never seen'}>
-              <span className={`dot dot-${d.state}`} aria-hidden="true" />
-              {d.name}
-              <span className="faint">{d.state === 'online' ? 'online' : d.state === 'late' ? 'delayed' : d.state === 'stopped' ? 'stopped' : d.state === 'never' ? 'never synced' : 'offline'}</span>
-            </span>
+    <>
+      <TopBar>{syncLine}</TopBar>
+      <main className="shell">
+        <h1 className="sr-only">AI Usage ダッシュボード</h1>
+        <div className="tabs">
+          {(['available', 'waiting', 'unavailable'] as const).map((c) => (
+            <button
+              key={c}
+              type="button"
+              className={`tab ${c}${counts[c] === 0 ? ' zero' : ''}`}
+              aria-pressed={filter === c}
+              onClick={() => setFilter(filter === c ? null : c)}
+              disabled={counts[c] === 0 && filter !== c}
+            >
+              <b className="n">{counts[c]}</b>
+              {CATEGORY_TEXT[c]}
+            </button>
           ))}
+          <div className="tools">
+            <span className="keys" aria-hidden="true">
+              <span><kbd>/</kbd>検索</span>
+              <span><kbd>R</kbd>更新</span>
+              <span><kbd>↑↓</kbd>移動</span>
+              <span><kbd>Enter</kbd>詳細</span>
+              <span><kbd>T</kbd>時計</span>
+            </span>
+            <input ref={searchRef} className="search" type="search" placeholder="検索" aria-label="アカウントを検索" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <div className="seg-ctl" role="group" aria-label="表示">
+              <button type="button" aria-pressed={prefs.view === 'list'} onClick={() => setPrefs({ ...prefs, view: 'list' })}>
+                一覧
+              </button>
+              <button type="button" aria-pressed={prefs.view === 'clock'} onClick={() => setPrefs({ ...prefs, view: 'clock' })}>
+                時計
+              </button>
+            </div>
+            <button className="linkbtn" type="button" onClick={() => void refresh()} disabled={loading}>
+              {loading ? '更新中…' : '更新'}
+            </button>
+          </div>
         </div>
-        <div className="spacer" />
-        <button className="btn" type="button" onClick={() => void refresh()} disabled={loading} title="Reload the latest values synced by your collectors">
-          {loading ? 'Refreshing…' : '↻ Refresh'}
-        </button>
-      </div>
 
-      <div className="toolbar">
-        <Seg<View> label="View" value={prefs.view} onChange={(view) => setPrefs({ ...prefs, view })} options={[['accounts', 'Accounts'], ['compact', 'Compact'], ['quotas', 'Quotas']]} />
-        <label className="row" style={{ fontSize: 13 }}>
-          <span className="muted">Sort</span>
-          <select className="input" style={{ width: 'auto', minHeight: 34 }} value={prefs.sort} onChange={(e) => setPrefs({ ...prefs, sort: e.target.value as SortMode })}>
-            <option value="priority">Favorites & order</option>
-            <option value="remaining">Lowest remaining</option>
-            <option value="reset">Soonest reset</option>
-          </select>
-        </label>
-        {prefs.view === 'accounts' && (
-          <label className="row" style={{ fontSize: 13 }}>
-            <input type="checkbox" checked={prefs.detail} onChange={(e) => setPrefs({ ...prefs, detail: e.target.checked })} /> Details
-          </label>
+        {offline && (
+          <div className="alert alert-warn" role="status">
+            オフラインです。{mounted ? new Date(offline).toLocaleString('ja-JP') : ''} 時点の保存データを表示しています。
+          </div>
         )}
-        <label className="row" style={{ fontSize: 13 }}>
-          <input type="checkbox" checked={prefs.groupByProvider} onChange={(e) => setPrefs({ ...prefs, groupByProvider: e.target.checked })} /> Group by service
-        </label>
-        {hiddenCount > 0 && (
-          <label className="row" style={{ fontSize: 13 }}>
-            <input type="checkbox" checked={prefs.showHidden} onChange={(e) => setPrefs({ ...prefs, showHidden: e.target.checked })} /> Show hidden ({hiddenCount})
-          </label>
+        {error && !offline && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
         )}
-      </div>
 
-      {offline && (
-        <div className="alert alert-warn" role="status">
-          Offline — showing data cached at {new Date(offline).toLocaleString()}. Values may be out of date.
-        </div>
-      )}
-      {error && !offline && (
-        <div className="alert alert-error" role="alert">
-          {error}
-        </div>
-      )}
-      {payload.summary.attention > 0 && (
-        <div className="alert alert-warn" role="status">
-          {payload.summary.attention} account(s) need attention (low remaining, sign-in required or errors).
-        </div>
-      )}
+        {payload.accounts.length === 0 ? (
+          <div className="empty">
+            <strong>まだ使用量データがありません</strong>
+            PC にコレクターを入れて、<Link href="/devices">デバイス</Link>から連携してください。
+          </div>
+        ) : prefs.view === 'clock' && mounted ? (
+          <ClockView accounts={visible} now={now} />
+        ) : (
+          <div ref={listRef}>
+            <div className="cols" aria-hidden="true">
+              <span>使える量</span>
+              <span>アカウント</span>
+              <span>5時間枠</span>
+              <span>週間枠</span>
+              <span>その他</span>
+              <span>次の回復</span>
+            </div>
+            {groups.length === 0 && <div className="empty">該当するアカウントはありません。</div>}
+            {groups.map((g) => (
+              <section key={g.c} aria-label={CATEGORY_TEXT[g.c]}>
+                <h2 className="grp">{GROUP_TEXT[g.c]}</h2>
+                {g.accounts.map((a) => (
+                  <AccountRow
+                    key={a.id}
+                    a={a}
+                    now={nowDate}
+                    clock={clock}
+                    open={open.has(a.id)}
+                    focused={focusId === a.id}
+                    onToggle={() => toggleOpen(a.id)}
+                    onFocus={() => setFocusId(a.id)}
+                    onFavorite={() => void toggleFavorite(a)}
+                  />
+                ))}
+              </section>
+            ))}
+          </div>
+        )}
 
-      {payload.accounts.length === 0 ? (
-        <div className="card empty">
-          <p style={{ fontSize: 16, color: 'var(--text)' }}>No usage data yet.</p>
-          <p>
-            Install the collector on a PC and link it from <Link href="/devices">Devices</Link>.
-          </p>
+        <div className="list-foot">
+          <span>
+            使える量 = 5時間枠と週間枠のうち少ない方。{payload.thresholds.warn}% 未満は回復待ち。
+          </span>
+          {hiddenCount > 0 && (
+            <label className="check">
+              <input type="checkbox" checked={prefs.showHidden} onChange={(e) => setPrefs({ ...prefs, showHidden: e.target.checked })} />
+              非表示のアカウントも表示（{hiddenCount}）
+            </label>
+          )}
         </div>
-      ) : prefs.view === 'quotas' ? (
-        <QuotaTable accounts={payload.accounts} now={now} sort={prefs.sort} />
-      ) : (
-        groups.map((g) => (
-          <section key={g.provider ?? 'all'} className="provider-group" aria-label={g.provider ? PROVIDERS[g.provider as keyof typeof PROVIDERS]?.name ?? g.provider : 'Accounts'}>
-            {g.provider && (
-              <h2 className="provider-head">
-                <span className="provider-swatch" style={{ background: PROVIDERS[g.provider as keyof typeof PROVIDERS]?.color ?? 'var(--unknown)' }} aria-hidden="true" />
-                {PROVIDERS[g.provider as keyof typeof PROVIDERS]?.name ?? g.provider}
-              </h2>
-            )}
-            {prefs.view === 'compact' ? (
-              <div className="compact-list">
-                {g.accounts.map((a) => (
-                  <CompactRow key={a.id} a={a} now={now} />
-                ))}
-              </div>
-            ) : (
-              <div className="grid">
-                {g.accounts.map((a) => (
-                  <AccountCard key={a.id} a={a} now={now} detail={prefs.detail} onFavorite={toggleFavorite} onMove={prefs.sort === 'priority' ? move : undefined} />
-                ))}
-              </div>
-            )}
-          </section>
-        ))
-      )}
-    </div>
+      </main>
+    </>
   );
 }

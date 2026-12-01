@@ -216,7 +216,7 @@ program
   .command('status')
   .description('show the latest locally cached usage')
   .option('--json', 'JSON output')
-  .addOption(new Option('--sort <mode>').choices(['priority', 'remaining', 'reset']).default('priority'))
+  .addOption(new Option('--sort <mode>').choices(['board', 'priority', 'remaining', 'reset']).default('priority'))
   .action((o) => {
     const config = loadConfig(paths);
     const store = loadStore(paths);

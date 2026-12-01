@@ -33,6 +33,8 @@ pub struct Settings {
     pub poll_seconds: u32,
     pub opacity: u32,
     pub compact: bool,
+    /// "list" (instrument list) or "dial" (12-hour reset clock).
+    pub view: String,
     pub always_on_top: bool,
     pub notifications: bool,
     pub notify_threshold: u32,
@@ -48,6 +50,7 @@ impl Default for Settings {
             poll_seconds: 300,
             opacity: 92,
             compact: false,
+            view: "list".into(),
             always_on_top: false,
             notifications: true,
             notify_threshold: 20,
@@ -59,6 +62,7 @@ impl Default for Settings {
 impl Settings {
     fn sanitized(mut self) -> Self {
         self.mode = if self.mode == "local" { "local".into() } else { "cloud".into() };
+        self.view = if self.view == "dial" { "dial".into() } else { "list".into() };
         self.poll_seconds = self.poll_seconds.clamp(60, 3600);
         self.opacity = self.opacity.clamp(35, 100);
         self.notify_threshold = self.notify_threshold.min(99);
@@ -94,12 +98,12 @@ impl FetchResult {
 
 /// HTTPS is required except for loopback addresses (local collector).
 pub fn validate_url(raw: &str) -> Result<Url, String> {
-    let u = Url::parse(raw).map_err(|_| "Invalid URL".to_string())?;
+    let u = Url::parse(raw).map_err(|_| "URL が正しくありません".to_string())?;
     let loopback = matches!(u.host_str(), Some("127.0.0.1") | Some("localhost") | Some("[::1]") | Some("::1"));
     match u.scheme() {
         "https" => Ok(u),
         "http" if loopback => Ok(u),
-        _ => Err("Use https:// (plain http is only allowed for localhost)".into()),
+        _ => Err("https:// を使ってください（http は localhost のみ）".into()),
     }
 }
 
@@ -108,9 +112,9 @@ pub fn validate_token(kind: &str, token: &str) -> Result<(), String> {
     let ok_chars = |rest: &str| rest.len() >= 20 && rest.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
     match kind {
         "cloud" if token.starts_with("aiu_wid_") && ok_chars(&token[8..]) => Ok(()),
-        "cloud" => Err("The cloud token must be a read-only widget token (aiu_wid_…). Device tokens are not accepted.".into()),
+        "cloud" => Err("クラウドのトークンは読み取り専用のウィジェット用トークン（aiu_wid_…）を指定してください。デバイス用トークンは使えません。".into()),
         "local" if token.starts_with("aiu_loc_") && ok_chars(&token[8..]) => Ok(()),
-        "local" => Err("The local token must start with aiu_loc_ (see `aiusage local-token`).".into()),
+        "local" => Err("ローカルトークンは aiu_loc_ で始まります（aiusage local-token を参照）。".into()),
         _ => Err("unknown token kind".into()),
     }
 }
@@ -232,14 +236,14 @@ async fn fetch_widget(state: State<'_, AppState>) -> Result<FetchResult, String>
     let s = state.settings.lock().unwrap().clone();
     let (base, kind) = if s.mode == "local" { (s.local_url.clone(), "local") } else { (s.cloud_url.clone(), "cloud") };
     if base.is_empty() {
-        return Ok(FetchResult::err(0, "Set the dashboard URL in settings"));
+        return Ok(FetchResult::err(0, "設定でダッシュボードの URL を入力してください"));
     }
-    let url = match validate_url(&base).and_then(|u| u.join("/api/v1/widget?pools=4").map_err(|_| "Invalid URL".to_string())) {
+    let url = match validate_url(&base).and_then(|u| u.join("/api/v1/widget?pools=8&sort=board").map_err(|_| "URL が正しくありません".to_string())) {
         Ok(u) => u,
         Err(e) => return Ok(FetchResult::err(0, e)),
     };
     let Some(token) = read_token(kind) else {
-        return Ok(FetchResult::err(0, "No token saved — open settings"));
+        return Ok(FetchResult::err(0, "トークンが保存されていません。設定を開いてください"));
     };
     let mut req = state.http.get(url).bearer_auth(token);
     if let Some(tag) = state.etag.lock().unwrap().clone() {
@@ -247,21 +251,21 @@ async fn fetch_widget(state: State<'_, AppState>) -> Result<FetchResult, String>
     }
     let res = match req.send().await {
         Ok(r) => r,
-        Err(e) if e.is_timeout() => return Ok(FetchResult::err(0, "Request timed out")),
+        Err(e) if e.is_timeout() => return Ok(FetchResult::err(0, "タイムアウトしました")),
         Err(e) if e.is_connect() => {
-            return Ok(FetchResult::err(0, if kind == "local" { "Local collector is not running (aiusage daemon --serve)" } else { "Cannot reach the dashboard (offline?)" }))
+            return Ok(FetchResult::err(0, if kind == "local" { "ローカルコレクターが動いていません（aiusage daemon --serve）" } else { "ダッシュボードに接続できません（オフライン？）" }))
         }
-        Err(_) => return Ok(FetchResult::err(0, "Network error")),
+        Err(_) => return Ok(FetchResult::err(0, "ネットワークエラー")),
     };
     let status = res.status().as_u16();
     if status == 304 {
         return Ok(FetchResult { ok: true, not_modified: true, status, payload: None, error: None });
     }
     if status == 401 || status == 403 {
-        return Ok(FetchResult::err(status, "Token rejected (revoked or wrong type) — update it in settings"));
+        return Ok(FetchResult::err(status, "トークンが拒否されました（無効化または種類違い）。設定で更新してください"));
     }
     if !(200..300).contains(&status) {
-        return Ok(FetchResult::err(status, format!("Server error (HTTP {status})")));
+        return Ok(FetchResult::err(status, format!("サーバーエラー（HTTP {status}）")));
     }
     let tag = res.headers().get("etag").and_then(|v| v.to_str().ok()).map(str::to_string);
     match res.json::<serde_json::Value>().await {
@@ -269,7 +273,7 @@ async fn fetch_widget(state: State<'_, AppState>) -> Result<FetchResult, String>
             *state.etag.lock().unwrap() = tag;
             Ok(FetchResult { ok: true, not_modified: false, status, payload: Some(v), error: None })
         }
-        _ => Ok(FetchResult::err(status, "Unexpected response")),
+        _ => Ok(FetchResult::err(status, "予期しない応答")),
     }
 }
 
@@ -300,7 +304,7 @@ fn open_dashboard(app: AppHandle, state: State<AppState>) -> Result<(), String> 
             validate_url(&u)?;
             app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string())
         }
-        None => Err("No dashboard URL configured".into()),
+        None => Err("ダッシュボードの URL が未設定です".into()),
     }
 }
 
@@ -319,12 +323,12 @@ fn hide_window(app: AppHandle) {
 }
 
 fn build_tray(app: &AppHandle, s: &Settings) -> tauri::Result<CheckMenuItem<Wry>> {
-    let show = MenuItem::with_id(app, "toggle", "Show / hide widget", true, None::<&str>)?;
-    let refresh = MenuItem::with_id(app, "refresh", "Refresh now", true, None::<&str>)?;
-    let top = CheckMenuItem::with_id(app, "top", "Always on top", true, s.always_on_top, None::<&str>)?;
-    let dash = MenuItem::with_id(app, "dashboard", "Open web dashboard", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+    let show = MenuItem::with_id(app, "toggle", "ウィジェットを表示 / 隠す", true, None::<&str>)?;
+    let refresh = MenuItem::with_id(app, "refresh", "今すぐ更新", true, None::<&str>)?;
+    let top = CheckMenuItem::with_id(app, "top", "最前面に固定", true, s.always_on_top, None::<&str>)?;
+    let dash = MenuItem::with_id(app, "dashboard", "Web ダッシュボードを開く", true, None::<&str>)?;
+    let settings = MenuItem::with_id(app, "settings", "設定…", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "終了", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&show, &refresh, &top, &sep1, &dash, &settings, &sep2, &quit])?;
@@ -456,7 +460,10 @@ mod tests {
         assert_eq!(s.opacity, 100);
         assert_eq!(s.notify_threshold, 99);
         assert_eq!(s.mode, "cloud");
+        assert_eq!(s.view, "list");
         assert_eq!(s.cloud_url, "https://x.example");
+        let d = Settings { view: "dial".into(), ..Default::default() }.sanitized();
+        assert_eq!(d.view, "dial");
     }
 
     #[test]

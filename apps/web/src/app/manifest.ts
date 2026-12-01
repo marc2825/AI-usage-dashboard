@@ -4,12 +4,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'AI Usage Dashboard',
     short_name: 'AI Usage',
-    description: 'Usage limits of all your AI services, accounts and devices.',
+    description: 'AI サービスの使用量・上限・回復時刻をまとめて確認します。',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#111214',
-    theme_color: '#111214',
+    background_color: '#15171a',
+    theme_color: '#15171a',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },

@@ -62,7 +62,7 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
   if (pts.length === 0) {
     return (
       <div className="muted" style={{ fontSize: 14, padding: '12px 0' }}>
-        No history for {title} in this period.
+        この期間の {title} の履歴はありません。
       </div>
     );
   }
@@ -73,7 +73,7 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
   const ticks = isPct ? [0, 25, 50, 75, 100] : [0, maxV / 2, maxV].map((v) => Math.round(v));
   const fmtV = (v: number) => (isPct ? `${Math.round(v)}%` : `${Math.round(v * 100) / 100}${unit === 'usd' ? ' USD' : ` ${unit}`}`);
-  const fmtT = (t: number) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const fmtT = (t: number) => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const xTicks = [t0, t0 + (t1 - t0) / 2, t1];
 
   const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -90,10 +90,10 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
     <figure style={{ margin: 0 }}>
       <figcaption className="row" style={{ justifyContent: 'space-between', marginBottom: 4 }}>
         <span style={{ fontWeight: 600, fontSize: 14 }}>
-          {title} <span className="faint" style={{ fontWeight: 400 }}>— {isPct ? 'remaining %' : 'remaining'}</span>
+          {title} <span className="faint" style={{ fontWeight: 400 }}>— {isPct ? '残り（%）' : '残量'}</span>
         </span>
-        <button type="button" className="btn btn-ghost" style={{ fontSize: 12, minHeight: 28 }} onClick={() => setTable(!table)} aria-pressed={table}>
-          {table ? 'Chart' : 'Table'}
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTable(!table)} aria-pressed={table}>
+          {table ? 'グラフ' : '表'}
         </button>
       </figcaption>
       {table ? (
@@ -101,15 +101,15 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
           <table className="table">
             <thead>
               <tr>
-                <th>Time</th>
-                <th>{isPct ? 'Remaining' : 'Remaining amount'}</th>
+                <th>時刻</th>
+                <th>{isPct ? '残り' : '残量'}</th>
               </tr>
             </thead>
             <tbody>
               {[...pts].reverse().map((p) => (
                 <tr key={p.t}>
-                  <td className="num">{fmtT(p.t)}</td>
-                  <td className="num">{fmtV(p.v)}</td>
+                  <td className="n">{fmtT(p.t)}</td>
+                  <td className="n">{fmtV(p.v)}</td>
                 </tr>
               ))}
             </tbody>
@@ -117,7 +117,7 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
         </div>
       ) : (
         <div className="chart" ref={box}>
-          <svg ref={ref} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${pts.length} measurements from ${fmtT(t0)} to ${fmtT(t1)}`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+          <svg ref={ref} width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}: ${fmtT(t0)} から ${fmtT(t1)} までの ${pts.length} 件の計測値`} onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
             {ticks.map((v) => (
               <g key={v}>
                 <line className="grid-line" x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} />
@@ -143,7 +143,7 @@ export function HistoryChart({ title, points, unit }: { title: string; points: H
           </svg>
           {hp && (
             <div className="tooltip" style={{ left: `${(x(hp.t) / W) * 100}%`, top: 0, transform: `translateX(${x(hp.t) > W * 0.7 ? '-105%' : '8px'})` }}>
-              <strong className="num">{fmtV(hp.v)}</strong>
+              <strong className="n">{fmtV(hp.v)}</strong>
               <span className="muted">{fmtT(hp.t)}</span>
             </div>
           )}

@@ -7,11 +7,24 @@
 - **iPhone ホーム画面 / ロック画面 widget**（Scriptable — Apple Developer 登録・Mac 不要）
 - **Collector**（各 PC で動く `aiusage` CLI/daemon。Windows / WSL / macOS / Linux）
 
-| Web（デスクトップ） | Web（iPhone, ダーク） | Windows widget | iPhone widget（プレビュー） |
-|---|---|---|---|
-| ![dashboard](docs/images/dashboard-desktop.png) | ![iphone](docs/images/dashboard-iphone-dark.png) | ![widget](docs/images/windows-widget-dark.png) | ![scriptable](docs/images/iphone-widgets-preview.png) |
+| Web（一覧） | Web（時計） | Web（iPhone） |
+|---|---|---|
+| ![dashboard](docs/images/dashboard-desktop.png) | ![clock](docs/images/dashboard-clock-desktop.png) | ![iphone](docs/images/dashboard-iphone-dark.png) |
+
+| Windows widget（一覧 / 時計） | iPhone widget（Scriptable, プレビュー） |
+|---|---|
+| ![widget](docs/images/windows-widget-dark.png) ![widget dial](docs/images/windows-widget-dial.png) | ![scriptable](docs/images/iphone-widgets-preview.png) |
 
 *画像はすべて架空のデモデータです。*
+
+## 画面の読み方
+
+- **使える / 回復待ち / 取得できない** の 3 グループに分けて表示します。上部の数字はグループの件数で、押すとそのグループだけに絞り込めます。
+- **使える量** = 5時間枠と週間枠のうち **少ない方**（実際に使える量）。設定のしきい値（既定 20%）未満のアカウントは「回復待ち」になり、先頭の数字が **回復する時刻** に変わります。
+- モデル別の枠（例: Claude の Fable 週間枠）が親の枠に制限されているときは、実際に使える値（例: 週間枠 19% → Fable も 19%）と「週間枠が上限」を表示します。
+- **時計**（一覧 / 時計の切り替え、キー `T`）: 12時間の文字盤に、今（針）から各アカウントの 5時間枠リセットまでを弧で描きます。回復待ちのアカウントは太い赤の弧。下に週間枠のリセットを 8 日間の帯で表示します。Windows widget と iPhone widget（パラメータ `dial`、ロック画面の円形）にも同じ時計があります。
+- キーボード: `/` 検索、`R` 更新、`↑↓` 移動、`Enter` 詳細、`T` 時計、`Esc` 閉じる。
+- 既定はダークテーマ。ライト / 端末に合わせる は 設定（または上部の「ダーク」）で切り替えます。
 
 ## 特長
 

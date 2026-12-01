@@ -306,7 +306,7 @@ route('GET', '/usage/history', async (req, deps) => {
 });
 
 const WidgetQuery = z.object({
-  sort: z.enum(['priority', 'remaining', 'reset']).default('priority'),
+  sort: z.enum(['board', 'priority', 'remaining', 'reset']).default('priority'),
   limit: z.coerce.number().int().min(1).max(200).optional(),
   pools: z.coerce.number().int().min(1).max(64).optional(),
   provider: z.string().max(40).optional(),

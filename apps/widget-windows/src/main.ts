@@ -1,3 +1,5 @@
+import '@fontsource-variable/archivo/wdth.css';
+import './style.css';
 import type { WidgetPayload } from '@aiusage/core/view';
 import { evaluateNotifications, type NotifyState } from './notify';
 import { footerText, renderPayload } from './render';
@@ -33,12 +35,15 @@ function applyLook() {
   document.documentElement.style.setProperty('--alpha', String(Math.min(1, Math.max(0.35, settings.opacity / 100))));
   document.body.classList.toggle('compact', settings.compact);
   $('btn-pin').setAttribute('aria-pressed', String(settings.alwaysOnTop));
+  const dial = settings.view === 'dial';
+  $('btn-view').setAttribute('aria-pressed', String(dial));
+  $('btn-view').setAttribute('aria-label', dial ? '一覧表示に切り替え' : '時計表示に切り替え');
 }
 
 function render() {
   const now = new Date();
-  $('content').innerHTML = renderPayload(payload, { now, compact: settings.compact, source: settings.mode, fromCache, error: lastError });
-  $('foot').textContent = footerText(payload, { now, source: settings.mode });
+  $('content').innerHTML = renderPayload(payload, { now, compact: settings.compact, view: settings.view, source: settings.mode, fromCache, error: lastError });
+  $('foot').textContent = footerText(payload, { now, source: settings.mode, view: settings.view });
 }
 
 async function refresh(triggerCollector = false) {
@@ -60,7 +65,7 @@ async function refresh(triggerCollector = false) {
     } else if (r.ok && r.notModified) {
       lastError = null;
     } else {
-      lastError = r.error ?? 'request failed';
+      lastError = r.error ?? '取得に失敗しました';
       if (!payload) {
         payload = loadJson<WidgetPayload | null>(CACHE_KEY, null);
         fromCache = !!payload;
@@ -80,6 +85,7 @@ function schedule() {
 function openSettings() {
   const f = $<HTMLFormElement>('settings-form');
   (f.elements.namedItem('mode') as RadioNodeList).value = settings.mode;
+  (f.elements.namedItem('view') as RadioNodeList).value = settings.view;
   (f.elements.namedItem('cloudUrl') as HTMLInputElement).value = settings.cloudUrl;
   (f.elements.namedItem('localUrl') as HTMLInputElement).value = settings.localUrl;
   (f.elements.namedItem('pollSeconds') as HTMLInputElement).value = String(settings.pollSeconds);
@@ -99,6 +105,7 @@ async function saveSettingsFromForm(): Promise<boolean> {
   const next: Settings = {
     ...settings,
     mode: (f.elements.namedItem('mode') as RadioNodeList).value === 'local' ? 'local' : 'cloud',
+    view: (f.elements.namedItem('view') as RadioNodeList).value === 'dial' ? 'dial' : 'list',
     cloudUrl: get('cloudUrl').replace(/\/+$/, ''),
     localUrl: get('localUrl').replace(/\/+$/, '') || 'http://127.0.0.1:47820',
     pollSeconds: Math.min(3600, Math.max(60, Number(get('pollSeconds')) || 300)),
@@ -111,7 +118,7 @@ async function saveSettingsFromForm(): Promise<boolean> {
     const cloudToken = get('cloudToken');
     const localToken = get('localToken');
     if (cloudToken) {
-      if (!/^aiu_wid_[A-Za-z0-9_-]{20,}$/.test(cloudToken)) throw new Error('The cloud token must be a read-only widget token (aiu_wid_…).');
+      if (!/^aiu_wid_[A-Za-z0-9_-]{20,}$/.test(cloudToken)) throw new Error('クラウドのトークンは読み取り専用のウィジェット用トークン（aiu_wid_…）を指定してください。');
       await backend.setToken('cloud', cloudToken);
     }
     if (localToken) await backend.setToken('local', localToken);
@@ -137,6 +144,11 @@ async function main() {
   $('btn-refresh').addEventListener('click', () => void refresh(true));
   $('btn-compact').addEventListener('click', async () => {
     settings = await backend.saveSettings({ ...settings, compact: !settings.compact });
+    applyLook();
+    render();
+  });
+  $('btn-view').addEventListener('click', async () => {
+    settings = await backend.saveSettings({ ...settings, view: settings.view === 'dial' ? 'list' : 'dial' });
     applyLook();
     render();
   });

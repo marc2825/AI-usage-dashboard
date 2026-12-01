@@ -73,6 +73,13 @@ export function providerName(id: string): string {
   return (PROVIDERS as Record<string, ProviderInfo>)[id]?.name ?? id;
 }
 
+/** "Codex", "Claude", … or the provider name when the service is unknown. */
+export function serviceName(provider: string, service?: string | null): string {
+  const p = (PROVIDERS as Record<string, ProviderInfo>)[provider];
+  if (!p) return service ?? provider;
+  return (service && p.services[service]?.name) || (service ?? p.name);
+}
+
 export function usageUrlFor(provider: string, service?: string | null): string | undefined {
   const p = (PROVIDERS as Record<string, ProviderInfo>)[provider];
   if (!p) return undefined;

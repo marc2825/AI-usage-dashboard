@@ -12,13 +12,31 @@ class Color {
 const Font = new Proxy({}, { get: (_, name) => (size) => ({ name, size }) });
 class Size { constructor(w, h) { this.width = w; this.height = h; } }
 class Rect { constructor(x, y, w, h) { Object.assign(this, { x, y, w, h }); } }
-class Path { constructor() { this.rects = []; } addRoundedRect(r) { this.rects.push(r); } }
+class Point { constructor(x, y) { this.x = x; this.y = y; } }
+class Path {
+  constructor() { this.rects = []; this.points = []; }
+  addRoundedRect(r) { this.rects.push(r); }
+  addRect(r) { this.rects.push(r); }
+  addLines(pts) { this.points.push(...pts); }
+  move(p) { this.points.push(p); }
+  addLine(p) { this.points.push(p); }
+}
+/** Records drawing operations so tests and the preview can inspect images. */
 class DrawContext {
-  constructor() { this.size = new Size(0, 0); this.opaque = true; this.respectScreenScale = false; this.fills = []; }
+  constructor() { this.size = new Size(0, 0); this.opaque = true; this.respectScreenScale = false; this.ops = []; this.fill = null; this.stroke = null; this.lineWidth = 1; this.font = null; this.textColor = null; this.align = 'left'; }
   addPath(p) { this.path = p; }
-  setFillColor(c) { this.fills.push(c.hex); this.color = c; }
-  fillPath() { (this.drawn ??= []).push({ color: this.color, w: this.path?.rects?.[0]?.w ?? 0 }); }
-  getImage() { return { kind: 'image', size: this.size, fills: this.fills, drawn: this.drawn ?? [] }; }
+  setFillColor(c) { this.fill = c; }
+  setStrokeColor(c) { this.stroke = c; }
+  setLineWidth(w) { this.lineWidth = w; }
+  setFont(f) { this.font = f; }
+  setTextColor(c) { this.textColor = c; }
+  setTextAlignedCenter() { this.align = 'center'; }
+  setTextAlignedLeft() { this.align = 'left'; }
+  fillPath() { for (const r of this.path.rects) this.ops.push({ op: 'rect', rect: r, color: this.fill }); }
+  strokePath() { this.ops.push({ op: 'stroke', points: [...this.path.points], color: this.stroke, width: this.lineWidth }); }
+  fillEllipse(r) { this.ops.push({ op: 'ellipse', rect: r, color: this.fill }); }
+  drawTextInRect(text, rect) { this.ops.push({ op: 'text', text: String(text), rect, color: this.textColor, font: this.font, align: this.align }); }
+  getImage() { return { kind: 'image', size: this.size, ops: this.ops }; }
 }
 class Node { constructor(type) { this.type = type; } }
 class WidgetStack extends Node {
@@ -27,6 +45,7 @@ class WidgetStack extends Node {
   layoutVertically() { this.layout = 'vertical'; }
   centerAlignContent() {}
   topAlignContent() {}
+  bottomAlignContent() {}
   addText(text) { const t = new Node('text'); t.text = String(text); t.font = { size: 17 }; this.children.push(t); return t; }
   addImage(img) { const i = new Node('image'); i.image = img; i.imageSize = img.size; this.children.push(i); return i; }
   addSpacer(length) { const s = new Node('spacer'); s.length = length ?? null; this.children.push(s); return s; }
@@ -110,7 +129,7 @@ export async function loadScript(env = {}) {
   const module = { exports: {} };
   globalThis.__AIUSAGE_TEST__ = true;
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const fn = new AsyncFunction('module', 'Color', 'Font', 'Size', 'Rect', 'Path', 'DrawContext', 'ListWidget', 'Request', 'Keychain', 'FileManager', 'Script', 'config', 'args', 'Alert', readFileSync(SCRIPT, 'utf8'));
-  await fn(module, Color, Font, Size, Rect, Path, DrawContext, ListWidget, Request, Keychain, FileManager, Script, config, args, Alert);
+  const fn = new AsyncFunction('module', 'Color', 'Font', 'Size', 'Rect', 'Point', 'Path', 'DrawContext', 'ListWidget', 'Request', 'Keychain', 'FileManager', 'Script', 'config', 'args', 'Alert', readFileSync(SCRIPT, 'utf8'));
+  await fn(module, Color, Font, Size, Rect, Point, Path, DrawContext, ListWidget, Request, Keychain, FileManager, Script, config, args, Alert);
   return { api: module.exports, state, keychain, files };
 }

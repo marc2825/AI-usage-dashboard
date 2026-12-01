@@ -11,6 +11,8 @@ export interface Settings {
   pollSeconds: number;
   opacity: number;
   compact: boolean;
+  /** 'list' = instrument list, 'dial' = 12-hour reset clock. */
+  view: 'list' | 'dial';
   alwaysOnTop: boolean;
   notifications: boolean;
   notifyThreshold: number;
@@ -45,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pollSeconds: 300,
   opacity: 92,
   compact: false,
+  view: 'list',
   alwaysOnTop: false,
   notifications: true,
   notifyThreshold: 20,
@@ -78,6 +81,7 @@ function mockBackend(): Backend {
   let s: Settings = { ...DEFAULT_SETTINGS, cloudUrl: 'https://usage.example.com' };
   const params = new URLSearchParams(location.search);
   if (params.get('compact') === '1') s.compact = true;
+  if (params.get('view') === 'dial') s.view = 'dial';
   return {
     getSettings: async () => s,
     saveSettings: async (n) => (s = n),

@@ -1,52 +1,57 @@
 <!doctype html>
-<html lang="en">
+<html lang="ja">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost" />
     <title>AI Usage</title>
-    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <div id="frame">
       <header id="bar" data-tauri-drag-region>
         <span class="title" data-tauri-drag-region>AI Usage</span>
         <span class="spacer" data-tauri-drag-region></span>
-        <button id="btn-refresh" class="icon" title="Refresh (Ctrl+R)" aria-label="Refresh">↻</button>
-        <button id="btn-compact" class="icon" title="Compact / detailed" aria-label="Toggle compact mode">▤</button>
-        <button id="btn-pin" class="icon" title="Always on top" aria-label="Toggle always on top" aria-pressed="false">📌</button>
-        <button id="btn-dashboard" class="icon" title="Open Web Dashboard" aria-label="Open web dashboard">↗</button>
-        <button id="btn-settings" class="icon" title="Settings" aria-label="Settings">⚙</button>
-        <button id="btn-hide" class="icon" title="Hide to tray" aria-label="Hide to tray">✕</button>
+        <button id="btn-refresh" class="icon" title="更新（Ctrl+R）" aria-label="更新">↻</button>
+        <button id="btn-view" class="icon" title="一覧 / 時計" aria-label="時計表示に切り替え" aria-pressed="false">◷</button>
+        <button id="btn-compact" class="icon" title="コンパクト / 詳細" aria-label="コンパクト表示の切り替え">▤</button>
+        <button id="btn-pin" class="icon" title="最前面に固定" aria-label="最前面に固定" aria-pressed="false">📌</button>
+        <button id="btn-dashboard" class="icon" title="Web ダッシュボードを開く" aria-label="Web ダッシュボードを開く">↗</button>
+        <button id="btn-settings" class="icon" title="設定" aria-label="設定">⚙</button>
+        <button id="btn-hide" class="icon" title="トレイに隠す" aria-label="トレイに隠す">✕</button>
       </header>
       <main id="content" aria-live="polite"></main>
       <footer id="foot" data-tauri-drag-region></footer>
     </div>
 
-    <dialog id="settings" aria-label="Settings">
+    <dialog id="settings" aria-label="設定">
       <form id="settings-form" method="dialog">
-        <h1>Settings</h1>
+        <h1>設定</h1>
         <fieldset>
-          <legend>Data source</legend>
-          <label><input type="radio" name="mode" value="cloud" /> Cloud dashboard (all PCs)</label>
-          <label><input type="radio" name="mode" value="local" /> Local collector (this PC only, no cloud)</label>
+          <legend>データの取得元</legend>
+          <label><input type="radio" name="mode" value="cloud" /> クラウドのダッシュボード（すべての PC）</label>
+          <label><input type="radio" name="mode" value="local" /> この PC のコレクター（クラウドを使わない）</label>
         </fieldset>
-        <label>Dashboard URL <input name="cloudUrl" type="url" placeholder="https://usage.example.com" /></label>
-        <label>Widget token (read-only, aiu_wid_…) <input name="cloudToken" type="password" autocomplete="off" placeholder="leave empty to keep the saved token" /></label>
-        <label>Local collector URL <input name="localUrl" type="url" placeholder="http://127.0.0.1:47820" /></label>
-        <label>Local token (aiusage local-token) <input name="localToken" type="password" autocomplete="off" placeholder="leave empty to keep the saved token" /></label>
+        <label>ダッシュボードの URL <input name="cloudUrl" type="url" placeholder="https://usage.example.com" /></label>
+        <label>ウィジェット用トークン（読み取り専用、aiu_wid_…） <input name="cloudToken" type="password" autocomplete="off" placeholder="空欄なら保存済みのトークンを使用" /></label>
+        <label>ローカルコレクターの URL <input name="localUrl" type="url" placeholder="http://127.0.0.1:47820" /></label>
+        <label>ローカルトークン（aiusage local-token） <input name="localToken" type="password" autocomplete="off" placeholder="空欄なら保存済みのトークンを使用" /></label>
         <div class="grid2">
-          <label>Refresh every (s) <input name="pollSeconds" type="number" min="60" max="3600" /></label>
-          <label>Notify below (%) <input name="notifyThreshold" type="number" min="0" max="99" /></label>
+          <label>更新間隔（秒） <input name="pollSeconds" type="number" min="60" max="3600" /></label>
+          <label>通知する残り（% 未満） <input name="notifyThreshold" type="number" min="0" max="99" /></label>
         </div>
-        <label>Opacity <input name="opacity" type="range" min="35" max="100" /></label>
-        <label class="row"><input name="notifications" type="checkbox" /> Low-remaining notifications</label>
-        <label class="row"><input name="autostart" type="checkbox" /> Start with Windows</label>
-        <p class="hint">Tokens are stored in Windows Credential Manager, never in plain files. The widget only needs a read-only token.</p>
+        <fieldset>
+          <legend>表示</legend>
+          <label><input type="radio" name="view" value="list" /> 一覧（使える量と回復時刻）</label>
+          <label><input type="radio" name="view" value="dial" /> 時計（5時間枠の回復を文字盤で）</label>
+        </fieldset>
+        <label>不透明度 <input name="opacity" type="range" min="35" max="100" /></label>
+        <label class="row"><input name="notifications" type="checkbox" /> 残りが少なくなったら通知</label>
+        <label class="row"><input name="autostart" type="checkbox" /> Windows の起動時に開始</label>
+        <p class="hint">トークンは Windows 資格情報マネージャーに保存され、ファイルには書き出しません。ウィジェットに必要なのは読み取り専用トークンだけです。</p>
         <p id="settings-error" class="err" role="alert"></p>
         <div class="actions">
-          <button value="cancel" formnovalidate>Cancel</button>
-          <button id="save" value="save" class="primary">Save</button>
+          <button value="cancel" formnovalidate>キャンセル</button>
+          <button id="save" value="save" class="primary">保存</button>
         </div>
       </form>
     </dialog>

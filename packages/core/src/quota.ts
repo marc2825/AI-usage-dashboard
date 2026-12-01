@@ -66,15 +66,15 @@ export function levelOf(remainingPercent: number | null, t: Thresholds = DEFAULT
 export function levelLabel(level: Level, remainingPercent: number | null): string {
   switch (level) {
     case 'unlimited':
-      return 'Unlimited';
+      return '無制限';
     case 'unknown':
-      return 'Unknown';
+      return '不明';
     case 'critical':
-      return remainingPercent === 0 ? 'Exhausted' : 'Low';
+      return remainingPercent === 0 ? '上限到達' : '残りわずか';
     case 'warn':
-      return 'Medium';
+      return '減少';
     case 'good':
-      return 'OK';
+      return '十分';
   }
 }
 

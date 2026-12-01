@@ -161,7 +161,7 @@ pnpm --filter @aiusage/widget-windows tauri build
 |---|---|
 | Data source | **Cloud**（全 PC の統合ビュー）または **Local collector**（この PC のみ・クラウド不要） |
 | Dashboard URL | `https://<your-dashboard>` |
-| Widget token | ダッシュボード → Settings → *Create token*（読み取り専用 `aiu_wid_…`） |
+| Widget token | ダッシュボード → 設定 → *トークンを作成*（読み取り専用 `aiu_wid_…`） |
 | Local collector URL / token | `http://127.0.0.1:47820` / `aiusage local-token` の出力（`aiu_loc_…`） |
 
 トークンは **Windows 資格情報マネージャー** に保存されます（設定ファイルには書かれません）。デバイス（書き込み）トークンは受け付けません。
@@ -169,7 +169,9 @@ pnpm --filter @aiusage/widget-windows tauri build
 ### 操作
 
 - タイトルバーをドラッグで移動、端をドラッグでサイズ変更（位置・サイズはモニタ毎に保存、モニタを外した場合は画面内へ戻ります）
-- ↻ 更新（local collector があれば即時収集を依頼）/ ▤ コンパクト / 📌 常に最前面 / ↗ Web ダッシュボード / ⚙ 設定 / ✕ トレイへ
+- ↻ 更新（local collector があれば即時収集を依頼）/ ◷ 一覧 ⇄ 時計 / ▤ コンパクト / 📌 常に最前面 / ↗ Web ダッシュボード / ⚙ 設定 / ✕ トレイへ
+- **一覧**: 左に使える量（5時間枠と週間枠の少ない方）、回復待ちは赤の回復時刻。右の 10 段メーターは上段 5時間枠・下段 週間枠
+- **時計**: 12 時間の文字盤に、今から各アカウントの 5時間枠リセットまでを弧で表示（回復待ちは太い赤）。右に回復の一覧
 - タスクトレイ: 表示切替・更新・常に最前面・ダッシュボード・設定・終了
 - 透明度・更新間隔・残量低下通知（既定 20% 未満で 1 回、回復またはリセットで再通知）・Windows 起動時に開始
 

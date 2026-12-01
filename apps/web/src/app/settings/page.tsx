@@ -24,7 +24,7 @@ export default async function SettingsPage() {
     <>
       <TopBar />
       <main className="shell">
-        <h1 className="page-title">Settings</h1>
+        <h1 className="page-title">設定</h1>
         <SettingsView initialTokens={JSON.parse(JSON.stringify(tokens))} initialSettings={settings} email={u[0]?.email ?? ''} origin={origin} />
       </main>
     </>

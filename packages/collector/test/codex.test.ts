@@ -48,6 +48,9 @@ describe('mapRateLimits (official app-server schema)', () => {
     expect(pools.map((p) => p.key).sort()).toEqual(['codex.primary', 'codex_spark.primary']);
     expect(pools.find((p) => p.key === 'codex_spark.primary')!.label).toBe('GPT-5.3-Codex-Spark 5h');
     expect(pools.find((p) => p.key === 'codex.primary')!.resetsAt).toBeNull();
+    // Model-specific limits are tagged so dashboards keep them out of the main 5-hour column.
+    expect(pools.find((p) => p.key === 'codex_spark.primary')!.models).toEqual(['GPT-5.3-Codex-Spark']);
+    expect(pools.find((p) => p.key === 'codex.primary')!.models).toBeUndefined();
   });
 
   it('keeps unknown windows out instead of inventing values', () => {

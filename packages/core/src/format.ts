@@ -24,6 +24,94 @@ export function formatAgo(from: string | Date | null | undefined, now: Date): st
   return `${formatDuration(s)} ago`;
 }
 
+/** "1時間6分", "36分", "2日3時間", "1分未満". */
+export function formatDurationJa(totalSeconds: number | null | undefined): string {
+  if (totalSeconds === null || totalSeconds === undefined || !Number.isFinite(totalSeconds)) return '—';
+  const s = Math.max(0, Math.round(totalSeconds));
+  if (s < 60) return '1分未満';
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d > 0) return h > 0 ? `${d}日${h}時間` : `${d}日`;
+  if (h > 0) return m > 0 ? `${h}時間${m}分` : `${h}時間`;
+  return `${m}分`;
+}
+
+/** "2分前", "3時間前", "たった今", "未取得". */
+export function formatAgoJa(from: string | Date | null | undefined, now: Date): string {
+  if (!from) return '未取得';
+  const t = new Date(from).getTime();
+  if (!Number.isFinite(t)) return '未取得';
+  const s = Math.round((now.getTime() - t) / 1000);
+  if (s < 45) return 'たった今';
+  return `${formatDurationJa(s)}前`;
+}
+
+const WEEKDAYS_JA = ['日', '月', '火', '水', '木', '金', '土'] as const;
+const WEEKDAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+export interface LocalParts {
+  year: number;
+  month: number;
+  day: number;
+  hours: number;
+  minutes: number;
+  /** 0 = Sunday. */
+  weekday: number;
+}
+
+/**
+ * Wall-clock parts of a moment, in `timeZone` (IANA name) or, when omitted, in the
+ * runtime's local zone. Pass a zone wherever the result must not depend on the host.
+ */
+export function localParts(at: string | Date, timeZone?: string): LocalParts {
+  const d = typeof at === 'string' ? new Date(at) : at;
+  if (!timeZone) {
+    return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate(), hours: d.getHours(), minutes: d.getMinutes(), weekday: d.getDay() };
+  }
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    weekday: 'short',
+    hourCycle: 'h23',
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '0';
+  return {
+    year: Number(get('year')),
+    month: Number(get('month')),
+    day: Number(get('day')),
+    hours: Number(get('hour')) % 24,
+    minutes: Number(get('minute')),
+    weekday: WEEKDAY_INDEX[get('weekday')] ?? 0,
+  };
+}
+
+export function weekdayJa(weekday: number): string {
+  return WEEKDAYS_JA[((weekday % 7) + 7) % 7]!;
+}
+
+/**
+ * Clock time of a future moment relative to `now`, 24-hour:
+ * same day "16:17", within 6 days "土 18:00", later "12/8 18:00".
+ */
+export function formatClock(at: string | Date | null | undefined, now: Date, timeZone?: string): string {
+  if (!at) return '—';
+  const t = typeof at === 'string' ? new Date(at) : at;
+  if (!Number.isFinite(t.getTime())) return '—';
+  const p = localParts(t, timeZone);
+  const n = localParts(now, timeZone);
+  const hm = `${p.hours}:${String(p.minutes).padStart(2, '0')}`;
+  const dayNum = (x: LocalParts) => Date.UTC(x.year, x.month - 1, x.day) / 86_400_000;
+  const days = dayNum(p) - dayNum(n);
+  if (days === 0) return hm;
+  if (days > 0 && days < 7) return `${weekdayJa(p.weekday)} ${hm}`;
+  return `${p.month}/${p.day} ${hm}`;
+}
+
 /** Percent with no decimals; null => "—". */
 export function formatPercent(p: number | null | undefined): string {
   if (p === null || p === undefined || !Number.isFinite(p)) return '—';

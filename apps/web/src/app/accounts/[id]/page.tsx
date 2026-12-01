@@ -20,9 +20,9 @@ export default async function AccountPage({ params }: { params: Promise<{ id: st
     <>
       <TopBar />
       <main className="shell">
-        <p style={{ margin: '16px 0 0', fontSize: 14 }}>
-          <Link href="/">← Dashboard</Link>
-        </p>
+        <Link href="/" className="back">
+          ← ホーム
+        </Link>
         <h1 className="page-title">{account.label}</h1>
         <AccountDetailView account={JSON.parse(JSON.stringify(account)) as Detail} thresholds={settings.thresholds} staleAfterMinutes={settings.staleAfterMinutes} />
       </main>
