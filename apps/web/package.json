@@ -17,21 +17,21 @@
   },
   "dependencies": {
     "@aiusage/core": "workspace:*",
-    "@electric-sql/pglite": "0.6.1",
-    "@fontsource-variable/archivo": "5.3.0",
-    "@fontsource-variable/m-plus-2": "5.3.1",
+    "@electric-sql/pglite": "0.6.3",
+    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/m-plus-2": "5.3.2",
     "drizzle-orm": "0.45.4",
-    "next": "16.4.6",
-    "postgres": "4.1.1",
+    "next": "16.5.3",
+    "postgres": "4.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
-    "@types/react": "19.3.3",
+    "@playwright/test": "1.66.1",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
-    "tsx": "4.23.15"
+    "tsx": "4.23.16"
   }
 }
