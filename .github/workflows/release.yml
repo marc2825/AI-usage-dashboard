@@ -20,7 +20,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @aiusage/widget-windows tauri build
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           draft: true
           files: |
@@ -41,7 +41,7 @@ jobs:
       - run: pnpm --filter @aiusage/collector run pack:tarball
       - name: Checksums
         run: cd dist && sha256sum aiusage-collector-*.tgz > SHA256SUMS.txt
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           draft: true
           files: |
